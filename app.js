@@ -94,6 +94,7 @@ function renderToday() {
   const done = data.habits.filter((h) => Grow.isDone(data, h.id, day)).length;
   $("dayLabel").textContent = fmtDay(day, { weekday: "long", day: "numeric", month: "long" });
   $("nextDay").disabled = day >= today;
+  $("dayPick").max = today; $("dayPick").value = day;
   $("backToday").hidden = day === today;
   $("todayTitle").textContent = !total ? "Plant your first habit"
     : done === total ? "Everything done. In full bloom."
@@ -132,7 +133,10 @@ function renderWeekly(keepInput) {
     : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} kg since the week of ${shortDay(before)}.`;
 
   const width = Math.max($("weightChart").clientWidth, 280), right = width - 24; // drawn at real size, so text stays readable
-  const points = list.map((w, i) => ({ ...w, x: 24 + (i * (right - 24)) / (list.length - 1) })).filter((w) => w.kg !== null);
+  const at = (k) => Grow.toDate(k).getTime(), yearAgo = Grow.addDays(week, -364);
+  const measured = Object.keys(data.weights).filter((k) => k <= week && k >= yearAgo).sort();
+  const start = Math.min(at(measured[0] ?? week), at(Grow.addDays(week, -77))); // at least 12 weeks, at most a year
+  const points = measured.map((k) => ({ week: k, kg: data.weights[k], x: 24 + ((at(k) - start) / (at(week) - start)) * (right - 24) }));
   if (points.length < 2) $("weightChart").innerHTML = "";
   else {
     const low = Math.min(...points.map((p) => p.kg)), high = Math.max(...points.map((p) => p.kg)), span = Math.max(high - low, 1);
@@ -141,7 +145,7 @@ function renderWeekly(keepInput) {
     $("weightChart").innerHTML = `<svg viewBox="0 0 ${width} 150" role="img" aria-label="Weight by week, from ${points[0].kg} to ${last.kg} kg">
       <path class="base" d="M0 124H${width}"/><polyline points="${points.map((p) => `${p.x},${y(p.kg)}`).join(" ")}"/>
       ${points.map((p) => `<g><title>Week of ${shortDay(p.week)}: ${p.kg} kg</title><circle class="hit" cx="${p.x}" cy="${y(p.kg)}" r="20"/><circle cx="${p.x}" cy="${y(p.kg)}" r="5"/></g>`).join("")}
-      ${label(points[0])}${label(last)}
+      ${last.x - points[0].x > 44 ? label(points[0]) : ""}${label(last)}
       <text x="${points[0].x}" y="144" text-anchor="${points[0].x < 30 ? "start" : "middle"}">${shortDay(points[0].week)}</text>
       ${last.x - points[0].x > 80 ? `<text x="${last.x}" y="144" text-anchor="${last.x > right - 10 ? "end" : "middle"}">${shortDay(last.week)}</text>` : ""}</svg>`;
   }
@@ -390,7 +394,8 @@ $("importFile").onchange = async (e) => {
   }
   if (raw && raw.kind === "plan") {
     plan.load(raw);
-    location.hash = "plan";
+    location.hash = raw.videos ? "plan" : "today";
+    render();
     return;
   }
   if (Array.isArray(raw)) {
@@ -422,6 +427,7 @@ $("resetBtn").onclick = () => {
 // ---------- Events ----------
 $("prevDay").onclick = () => { day = Grow.addDays(day, -1); render(); };
 $("nextDay").onclick = () => { if (day < today) day = Grow.addDays(day, 1); render(); };
+$("dayPick").onchange = (e) => { if (Grow.isDay(e.target.value) && e.target.value <= today) day = e.target.value; render(); };
 $("backToday").onclick = () => { day = today; render(); };
 $("yearPick").onchange = (e) => { yearHabit = e.target.value; render(); };
 $("addHabit").onsubmit = (e) => {

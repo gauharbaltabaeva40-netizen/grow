@@ -207,6 +207,14 @@ const Grow = (() => {
         return !x ? old : kept[list] ? kept[list](x, old) : x;
       }).concat([...fresh.values()]);
     }
+    // Past records only fill gaps: what is already written stays.
+    next.weights = { ...plan.weights, ...data.weights };
+    next.days = { ...data.days };
+    for (const [key, d] of Object.entries(plan.days)) {
+      const old = data.days[key];
+      next.days[key] = !old ? d : { ...old, mood: old.mood ?? d.mood, sleep: old.sleep ?? d.sleep, people: old.people ?? d.people,
+        note: old.note.includes(d.note) ? old.note : [old.note, d.note].filter(Boolean).join("\n") };
+    }
     return next;
   }
 

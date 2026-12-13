@@ -205,7 +205,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     setData(next);
     if (!save()) return setData(before);
     tab = "videos"; foodTab = "meals";
-    toast(`Plan loaded: ${[[next.videos, "video"], [next.ideas, "idea"], [next.meals, "menu day"]].filter(([x]) => x.length).map(([x, word]) => plural(x.length, word)).join(", ")}`, () => setData(before));
+    toast(`Loaded: ${[[pack.videos ?? [], "video"], [pack.ideas ?? [], "idea"], [pack.meals ?? [], "menu day"], [Object.keys(pack.days ?? {}), "past day"]].filter(([x]) => x.length).map(([x, word]) => plural(x.length, word)).join(", ")}`, () => setData(before));
   }
   return { renderDay, renderPlan, renderFood, markNow, tick, load };
 };
