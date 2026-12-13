@@ -3,7 +3,8 @@
 A personal growth space: daily check-in, habits and a study tracker.
 
 - **Today**: habits, top three priorities, mood, sleep, new people met and a note; weight once a week. Past days can be filled in.
-- **Plan**: videos with filming, editing and publishing times, a weekly routine and strategy notes. The day's part shows on Today.
+- **Plan**: videos with filming, editing and publishing times, a weekly routine, strategy notes and a bank of ideas. The day's part shows on Today.
+- **Food**: two weekly menus that take turns, a shopping list and rules. The day's meals show on Today.
 - **Habits**: last seven days, streaks and a year view.
 - **Study**: timer, session log and a comparison of study methods.
 - **Dreams**: a dream map of photos, each with a next step and a year.

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -29,7 +29,7 @@
 <header>
   <a class="brand" href="#today">Grow</a>
   <nav aria-label="Sections">
-    <a href="#today">Today</a><a href="#plan">Plan</a><a href="#habits">Habits</a><a href="#study">Study</a><a href="#dreams">Dreams</a><a href="#data">Data</a>
+    <a href="#today">Today</a><a href="#plan">Plan</a><a href="#food">Food</a><a href="#habits">Habits</a><a href="#study">Study</a><a href="#dreams">Dreams</a><a href="#data">Data</a>
   </nav>
 </header>
 
@@ -51,6 +51,7 @@
     <div class="page dayplan" id="dayPlan">
       <div class="dayplanhead"><h2 id="dayPlanTitle"></h2><p id="dayPlanText"></p><button id="dayPlanNext" class="plain"></button></div>
       <ol id="agenda"></ol>
+      <div id="dayMeals"><h2>Meals</h2><div id="mealList"></div></div>
     </div>
     <div class="cols">
       <div>
@@ -92,12 +93,28 @@
       <div class="planbar">
         <div class="choices" id="planTabs" role="group" aria-label="Part of the plan">
           <label><input type="radio" name="planTab" value="videos"><span>Videos</span></label>
+          <label><input type="radio" name="planTab" value="ideas"><span>Ideas</span></label>
           <label><input type="radio" name="planTab" value="routine"><span>Week</span></label>
           <label><input type="radio" name="planTab" value="notes"><span>Strategy</span></label>
         </div>
         <button id="planAdd" class="ghost"></button>
       </div>
       <div id="planList"></div>
+    </div>
+  </section>
+  <section id="view-food" hidden>
+    <div class="page">
+      <h1>Food</h1>
+      <p id="foodText"></p>
+      <div class="planbar">
+        <div class="choices" id="foodTabs" role="group" aria-label="Part of the food plan">
+          <label><input type="radio" name="foodTab" value="meals"><span>Menu</span></label>
+          <label><input type="radio" name="foodTab" value="shopping"><span>Shopping</span></label>
+          <label><input type="radio" name="foodTab" value="foodNotes"><span>Rules</span></label>
+        </div>
+        <button id="foodAdd" class="ghost"></button>
+      </div>
+      <div id="foodList"></div>
     </div>
   </section>
   <dialog id="planDialog" aria-labelledby="planFormTitle">
@@ -221,12 +238,12 @@
   </section>
 </main>
 <div id="toast" role="status"></div>
-<script src="config.js?v=4"></script>
-<script src="logic.js?v=4"></script>
-<script src="merge.js?v=4"></script>
-<script src="photos.js?v=4"></script>
-<script src="sync.js?v=4"></script>
-<script src="plan.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="logic.js?v=5"></script>
+<script src="merge.js?v=5"></script>
+<script src="photos.js?v=5"></script>
+<script src="sync.js?v=5"></script>
+<script src="plan.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

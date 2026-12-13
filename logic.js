@@ -11,6 +11,8 @@ const Grow = (() => {
   const STATUS = ["Idea", "Filmed", "Edited", "Published"];
   const STEP = { film: 1, edit: 2, publish: 3 }; // the status a video has once this kind of block is done
   const KINDS = { film: "Film", edit: "Edit", publish: "Publish", study: "Study", commute: "On the way", free: "Free time", rest: "Rest", plan: "Plan" };
+  const MEALS = { breakfast: "Breakfast", lunch: "Lunch", snack: "Snack" };
+  const MENU_START = "2026-12-14"; // the Monday menu A first began; the two menus then take turns week by week
   const MIN_SESSIONS = 3; // sessions a method needs before it is compared
 
   const pad = (n) => String(n).padStart(2, "0");
@@ -43,7 +45,7 @@ const Grow = (() => {
     };
   }
 
-  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [] });
+  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [] });
 
   const isTime = (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   function cleanSlot(s) { // when a video is filmed or edited; without a start it means "during that day"
@@ -59,7 +61,12 @@ const Grow = (() => {
   const cleanBlock = (b) => b && isTime(b.start) && Object.hasOwn(KINDS, b.kind) && oneOf(b.weekday, [0, 1, 2, 3, 4, 5, 6]) !== null && {
     id: safeId(b.id), weekday: b.weekday, start: b.start, end: isTime(b.end) && b.end > b.start ? b.end : null, kind: b.kind, text: str(b.text, 1000),
     from: isDay(b.from) ? b.from : null };
-  const cleanNote = (n) => n && typeof n === "object" && { id: safeId(n.id), title: str(n.title, 200), text: str(n.text, 1000) };
+  const cleanNote = (n) => n && typeof n === "object" && { id: safeId(n.id), title: str(n.title, 200), text: str(n.text, 2000) };
+  const cleanIdea = (x) => x && str(x.title, 200).trim() && { id: safeId(x.id), title: str(x.title, 200).trim(), topic: str(x.topic, 200), used: x.used === true };
+  const cleanMeal = (m) => m && oneOf(m.menu, [0, 1]) !== null && oneOf(m.weekday, [0, 1, 2, 3, 4, 5, 6]) !== null && {
+    id: safeId(m.id), menu: m.menu, weekday: m.weekday, breakfast: str(m.breakfast, 300), lunch: str(m.lunch, 300), snack: str(m.snack, 300) };
+  const cleanItem = (x) => x && str(x.title, 200).trim() && { id: safeId(x.id), title: str(x.title, 200).trim(), amount: str(x.amount, 60), price: count(x.price), bought: x.bought === true };
+  const PLAN_LISTS = { videos: cleanVideo, routine: cleanBlock, notes: cleanNote, ideas: cleanIdea, meals: cleanMeal, shopping: cleanItem, foodNotes: cleanNote };
 
   // Accepts anything (saved data, a backup file) and returns well-formed data.
   function clean(raw) {
@@ -77,7 +84,7 @@ const Grow = (() => {
         mood: num(d.mood, 1, 5), sleep: num(d.sleep, 0, 24), people: Number.isInteger(d.people) ? num(d.people, 0, 999) : null, note: str(d.note, 5000),
         tasks: [0, 1, 2].map((i) => ({ text: str(tasks[i]?.text, 200), done: tasks[i]?.done === true })),
         habits: Object.fromEntries(Object.entries(d.habits || {}).filter(([id, v]) => v === true && ids.has(id))),
-        blocks: Object.fromEntries(Object.entries(d.blocks || {}).filter(([id, v]) => v === true && /^[a-z]+(-\d{4}){1,2}$/.test(id))),
+        blocks: Object.fromEntries(Object.entries(d.blocks || {}).filter(([id, v]) => v === true && /^([a-z]+(-\d{4}){1,2}|meal-[a-z]+)$/.test(id))),
       };
     }
     for (const [key, kg] of Object.entries(raw.weights || {})) {
@@ -88,7 +95,7 @@ const Grow = (() => {
       out.dreams.push({ id: safeId(d.id), title: str(d.title, 80), step: str(d.step, 300),
         year: Number.isInteger(d.year) ? num(d.year, 2000, 2200) : null, done: d.done === true });
     }
-    for (const [list, fix] of [["videos", cleanVideo], ["routine", cleanBlock], ["notes", cleanNote]])
+    for (const [list, fix] of Object.entries(PLAN_LISTS))
       out[list] = (Array.isArray(raw[list]) ? raw[list] : []).map(fix).filter(Boolean);
     out.sessions = (Array.isArray(raw.sessions) ? raw.sessions : []).map(cleanSession).filter(Boolean);
     return out;
@@ -180,15 +187,24 @@ const Grow = (() => {
       .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || (a.end ?? "").localeCompare(b.end ?? ""));
   }
 
+  // Which menu a day's week uses: 0 is A, 1 is B, null is before the first menu.
+  const menuOf = (key) => (key < MENU_START ? null : Math.round((toDate(weekStart(key)) - toDate(MENU_START)) / 6048e5) % 2);
+  const mealsFor = (data, key) => data.meals.find((m) => m.menu === menuOf(key) && m.weekday === (toDate(key).getDay() + 6) % 7) ?? null;
+
   // Adds a plan file. Loading it again refreshes the texts and times but keeps status and results.
   function addPlan(data, pack) {
     const next = { ...data }, plan = clean(pack);
-    for (const list of ["videos", "routine", "notes"]) {
+    const kept = {
+      videos: (x, old) => ({ ...x, status: Math.max(x.status, old.status), views: old.views ?? x.views, followers: old.followers ?? x.followers, leads: old.leads ?? x.leads }),
+      ideas: (x, old) => ({ ...x, used: old.used || x.used }),
+      shopping: (x, old) => ({ ...x, bought: old.bought }),
+    };
+    for (const list of Object.keys(PLAN_LISTS)) {
       const fresh = new Map(plan[list].map((x) => [x.id, x]));
       next[list] = data[list].map((old) => {
         const x = fresh.get(old.id);
         fresh.delete(old.id);
-        return !x ? old : list !== "videos" ? x : { ...x, status: Math.max(x.status, old.status), views: old.views ?? x.views, followers: old.followers ?? x.followers, leads: old.leads ?? x.leads };
+        return !x ? old : kept[list] ? kept[list](x, old) : x;
       }).concat([...fresh.values()]);
     }
     return next;
@@ -198,7 +214,7 @@ const Grow = (() => {
   const newestFirst = (sessions) => sessions.map((s, i) => [s, i])
     .sort(([a, i], [b, j]) => b.date.localeCompare(a.date) || j - i).map(([s]) => s);
 
-  return { METHODS, MOODS, STATUS, STEP, KINDS, byTime, agenda, addPlan, dayKey, toDate, addDays, weekStart, isDay, newId, empty, clean, cleanSession,
+  return { METHODS, MOODS, STATUS, STEP, KINDS, MEALS, byTime, agenda, menuOf, mealsFor, addPlan, dayKey, toDate, addDays, weekStart, isDay, newId, empty, clean, cleanSession,
     fromOldTracker, isDone, streaks, dayShare, methodName, weeks, methodStats, verdict, newestFirst };
 })();
 if (typeof module !== "undefined") module.exports = Grow;

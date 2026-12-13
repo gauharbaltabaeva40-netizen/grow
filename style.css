@@ -152,8 +152,19 @@ button.note{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
 #planFields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 12px}#planFields>div{grid-column:span 6}#planFields>.half{grid-column:span 3}#planFields>.third{grid-column:span 2}
 #planFields textarea{field-sizing:content;min-height:70px}
 @media(max-width:760px){
-  header nav a{padding-inline:5px}#planStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  #planStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
   .block{grid-template-columns:auto minmax(0,1fr)}.block>div{grid-column:2}
   button.video{grid-template-columns:52px minmax(0,1fr) auto}button.video>span:first-child{grid-column:1/-1}button.video>span:empty{display:none}
   button.note{grid-template-columns:minmax(0,1fr);gap:2px}#planForm{padding:18px}#planFields>.third:has([type=date]){grid-column:span 6}#planFields>.third:has([type=time]){grid-column:span 3}
 }
+
+.slot span{white-space:pre-line}#foodText{margin:10px 0 24px}
+#dayMeals{margin-top:32px}#mealList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 32px}
+.meal{display:flex;gap:14px;margin:0;font-weight:400;cursor:pointer}.meal strong{display:block;line-height:26px}.meal.done span{color:var(--soft);text-decoration:line-through}
+.idea{display:flex;align-items:center;gap:14px;padding:4px 0;border-top:1px solid var(--line)}.idea .item{flex:1}.idea .ghost{flex:none;min-height:44px;padding-inline:14px}
+.idea em,.idea>span{flex:none;font-style:normal;color:var(--soft)}.idea.done .item{color:var(--soft);text-decoration:line-through}
+.menu{margin-bottom:44px}.menu h2 small{margin-left:8px;font:400 16px Figtree,sans-serif;color:var(--soft)}
+button.menuday{display:grid;grid-template-columns:104px repeat(3,minmax(0,1fr));gap:8px 24px;width:100%;padding:12px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:inherit;font-weight:400;text-align:left}
+.menuday small{display:block;font-size:14px;color:var(--soft)}button.menuday:hover strong{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:760px){#mealList,button.menuday{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){header nav{overflow-x:auto}header nav a{padding-inline:3px;font-size:15px}}

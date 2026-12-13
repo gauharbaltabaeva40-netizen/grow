@@ -6,7 +6,7 @@ const GrowSync = (() => {
   const text = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));
   const same = (a, b) => text(a) === text(b);
 
-  const PLAN = { v: "videos", r: "routine", n: "notes" };
+  const PLAN = { v: "videos", r: "routine", n: "notes", i: "ideas", m: "meals", b: "shopping", f: "foodNotes" };
 
   function flatten(data) {
     const out = {}, ids = new Set(data.habits.map((h) => h.id));
@@ -29,7 +29,7 @@ const GrowSync = (() => {
 
   // Returns plain data; pass it through Grow.clean before use. Ids start with their creation time, so they sort by age.
   function unflatten(entries) {
-    const raw = { version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [] };
+    const raw = { version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [] };
     for (const key of Object.keys(entries).sort()) {
       const v = entries[key][1];
       if (v === null) continue;

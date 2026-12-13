@@ -388,7 +388,7 @@ $("importFile").onchange = async (e) => {
     location.hash = "dreams";
     return;
   }
-  if (raw && raw.kind === "plan" && Array.isArray(raw.videos)) {
+  if (raw && raw.kind === "plan") {
     plan.load(raw);
     location.hash = "plan";
     return;
@@ -488,7 +488,7 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- Pages ----------
-const VIEWS = { today: renderToday, plan: () => plan.renderPlan(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
+const VIEWS = { today: renderToday, plan: () => plan.renderPlan(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
 const viewName = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.hash.slice(1) : "today");
 function render() {
   const name = viewName(), focused = document.activeElement?.id;
