@@ -9,7 +9,7 @@ A personal growth space: daily check-in, habits and a study tracker.
 - **Dreams**: a dream map of photos, each with a next step and a year.
 - **Data**: backup and restore as a JSON file.
 
-No build step: open `index.html`. Data is kept only in the browser of each device.
+No build step: open `index.html`. After changing a script or the styles, raise the `?v=` number in `index.html`, so browsers do not keep the old file. Data is kept only in the browser of each device.
 
 ## Sync (off)
 
