@@ -94,3 +94,5 @@ dl div{display:flex;flex-direction:column-reverse}dd{margin:0;font:700 30px/1.1 
   .habit{grid-template-columns:minmax(0,1fr) auto}.habit .name{grid-column:1}.habit .del{grid-column:2;grid-row:1}.week{grid-column:1/-1}.streak{grid-column:1/-1;display:flex;gap:10px;align-items:baseline}
 }
 @media(prefers-reduced-motion:no-preference){.leaf{transition:transform .4s}}
+#syncStatus.bad{color:var(--bad);font-weight:600}
+.narrow h1{margin-bottom:12px}

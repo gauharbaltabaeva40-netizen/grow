@@ -8,6 +8,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#1e7a48">
 </head>
 <body>
 <header>
@@ -119,9 +123,22 @@
   <section id="view-data" hidden>
     <div class="page narrow">
       <h1>Your data</h1>
-      <p>Everything is stored only in this browser. Clearing browser data deletes it, so download a backup now and then.</p>
       <p id="dataSummary"></p>
+      <h2>Sync</h2>
+      <p id="syncStatus" role="status"></p>
+      <form id="signIn" hidden>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <div class="row"><button id="signInBtn">Sign in</button></div>
+      </form>
+      <div id="signedIn" hidden>
+        <p id="signedAs"></p>
+        <div class="row"><button id="syncNow">Sync now</button><button id="signOut" class="ghost">Sign out</button></div>
+      </div>
       <h2>Back up</h2>
+      <p>A backup file protects you if you delete something by mistake or clear this browser.</p>
       <button id="exportBtn">Download backup</button>
       <h2>Restore</h2>
       <p>A backup replaces what is here. A file exported from the old study tracker is added to your sessions.</p>
@@ -133,7 +150,10 @@
   </section>
 </main>
 <div id="toast" role="status"></div>
+<script src="config.js"></script>
 <script src="logic.js"></script>
+<script src="merge.js"></script>
+<script src="sync.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

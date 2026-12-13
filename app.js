@@ -18,15 +18,17 @@ function store(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); return true; }
   catch { toast("Could not save: browser storage is full or blocked."); return false; }
 }
-const save = () => store(KEY, data);
+let sync = null;
+// The sync record is written first: other open tabs react to the data itself.
+const save = () => { sync?.changed(data); return store(KEY, data); };
+const STARTERS = ["Read 20 minutes", "Exercise", "Practise English", "Wake up early"];
 
 function load() {
   const saved = readJson(KEY);
   if (saved) return Grow.clean(saved);
   // First visit: starter habits, plus everything from the old tracker (its key is left in place).
   const first = Grow.empty();
-  first.habits = ["Read 20 minutes", "Exercise", "Practise English", "Wake up early"]
-    .map((name) => ({ id: Grow.newId(), name, created: Grow.dayKey() }));
+  first.habits = STARTERS.map((name) => ({ id: Grow.newId(), name, created: Grow.dayKey() }));
   first.sessions = Grow.fromOldTracker(readJson(OLD_KEY));
   return first;
 }
@@ -298,7 +300,7 @@ $("importFile").onchange = async (e) => {
   stopEditing(); render();
 };
 $("resetBtn").onclick = () => {
-  if (!confirm("Delete all habits, days and sessions? This cannot be undone.")) return;
+  if (!confirm(`Delete all habits, days and sessions${sync.linked() ? " on every synced device" : ""}? This cannot be undone.`)) return;
   data = Grow.empty();
   for (const k of [OLD_KEY, DRAFT_KEY, `${KEY}-damaged`, `${OLD_KEY}-damaged`]) localStorage.removeItem(k);
   save(); stopEditing(); render(); toast("All data deleted");
@@ -333,6 +335,7 @@ document.addEventListener("change", (e) => {
   if (habit) { setHabit(habit, key, e.target.checked); render(); }
   if (rename) {
     const h = data.habits.find((x) => x.id === rename);
+    if (!h) return;
     h.name = e.target.value.trim() || h.name;
     e.target.value = h.name;
     save();
@@ -344,7 +347,9 @@ document.addEventListener("click", (e) => {
   if (b.id === "moreSessions") { shownSessions += 20; render(); }
   if (b.dataset.delhabit) {
     const i = data.habits.findIndex((h) => h.id === b.dataset.delhabit), [h] = data.habits.splice(i, 1);
-    save(); render(); toast(`Deleted ${h.name}`, () => data.habits.splice(i, 0, h));
+    const ticks = Object.keys(data.days).filter((k) => Grow.isDone(data, h.id, k));
+    save(); render();
+    toast(`Deleted ${h.name}`, () => { data.habits.splice(i, 0, h); for (const k of ticks) dayData(k).habits[h.id] = true; });
   }
   if (b.dataset.delsession) {
     const i = data.sessions.findIndex((s) => s.id === b.dataset.delsession), [s] = data.sessions.splice(i, 1);
@@ -386,4 +391,20 @@ document.querySelector(`[name=target][value="${[25, 50, 0].includes(timer.target
 stopEditing();
 tick();
 render();
+
+// ---------- Sync ----------
+const isTyping = () => document.activeElement?.matches("main textarea, main input:not([type=checkbox], [type=radio])");
+let redrawLater = false;
+document.addEventListener("focusout", () => setTimeout(() => { if (redrawLater && !isTyping()) { redrawLater = false; render(); } }, 300));
+sync = startSync({
+  starters: STARTERS,
+  getData: () => data,
+  setData(raw) {
+    const next = Grow.clean(raw);
+    if (GrowSync.same(GrowSync.flatten(next), GrowSync.flatten(data))) return;
+    data = next;
+    store(KEY, data);
+    if (isTyping()) redrawLater = true; else render(); // never move the cursor mid-word
+  },
+});
 }
