@@ -393,7 +393,7 @@ async function importFile(e) {
     return;
   }
   if (raw && raw.kind === "plan") {
-    const fresh = (Array.isArray(raw.dreams) ? raw.dreams : []).filter((d) => d?.photo && !data.dreams.some((x) => x.title === d.title));
+    const fresh = (Array.isArray(raw.dreams) && !data.dreams.length ? raw.dreams : []).filter((d) => d?.photo); // never beside a dream map that is already there
     if (fresh.length) await addDreams(fresh);
     plan.load(raw);
     location.hash = raw.videos ? "plan" : "today";
