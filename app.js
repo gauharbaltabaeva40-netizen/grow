@@ -1,0 +1,389 @@
+{
+const KEY = "growData", OLD_KEY = "studyTrackerSessions", DRAFT_KEY = "growDraft", TIMER_KEY = "growTimer";
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const fmtDay = (key, opts) => Grow.toDate(key).toLocaleDateString("en-GB", opts);
+
+// ---------- Storage ----------
+function readJson(key) {
+  const text = localStorage.getItem(key);
+  if (!text) return null;
+  try { return JSON.parse(text); } catch {
+    localStorage.setItem(`${key}-damaged`, text); // keep it, so nothing is silently lost
+    return null;
+  }
+}
+function store(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch { toast("Could not save: browser storage is full or blocked."); return false; }
+}
+const save = () => store(KEY, data);
+
+function load() {
+  const saved = readJson(KEY);
+  if (saved) return Grow.clean(saved);
+  // First visit: starter habits, plus everything from the old tracker (its key is left in place).
+  const first = Grow.empty();
+  first.habits = ["Read 20 minutes", "Exercise", "Practise English", "Wake up early"]
+    .map((name) => ({ id: Grow.newId(), name, created: Grow.dayKey() }));
+  first.sessions = Grow.fromOldTracker(readJson(OLD_KEY));
+  return first;
+}
+
+let toastTimer;
+function toast(text, undo) {
+  const box = $("toast");
+  box.innerHTML = `<span>${esc(text)}</span>`;
+  if (undo) {
+    const b = document.createElement("button");
+    b.className = "plain"; b.textContent = "Undo";
+    b.onclick = () => { undo(); save(); box.textContent = ""; render(); };
+    box.append(b);
+  }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.textContent = ""; }, undo ? 8000 : 4000);
+}
+
+let data = load();
+let today = Grow.dayKey();
+let day = today;      // the day shown on the Today page
+let editing = null;   // id of the session being edited
+save();
+
+function dayData(key) {
+  return (data.days[key] ??= { mood: null, sleep: null, note: "", habits: {}, tasks: [0, 1, 2].map(() => ({ text: "", done: false })) });
+}
+function setHabit(id, key, on) {
+  const d = dayData(key);
+  if (on) d.habits[id] = true; else delete d.habits[id];
+  save();
+}
+
+// ---------- Today ----------
+function plantSvg(total, done) {
+  const n = Math.max(total, 1), shown = Math.min(n, 12), lit = Math.round((done / n) * shown);
+  const top = 70, base = 300, full = total > 0 && done === total;
+  let leaves = "";
+  for (let i = 0; i < shown; i++) {
+    const y = base - 24 - ((base - top - 40) * i) / Math.max(shown - 1, 1);
+    const x = 200 + 14 * Math.sin((base - y) / 45), side = i % 2 ? -1 : 1, on = i < lit;
+    const size = on ? 1.15 - (0.4 * i) / shown : 0.34;
+    leaves += `<g transform="translate(${x} ${y}) scale(${side} 1)"><g class="leaf" style="transform:scale(${size})">
+      <path d="M0 0C18-52 74-62 112-44C96-4 48 18 0 0Z" fill="var(${on ? "--leaf" : "--bud"})"/>
+      ${on ? '<path d="M0 0C48 18 96-4 112-44C78-30 34-14 0 0Z" fill="var(--leaf2)"/>' : ""}</g></g>`;
+  }
+  let stem = "";
+  for (let y = base; y >= top; y -= 5) stem += `${stem ? "L" : "M"}${200 + 14 * Math.sin((base - y) / 45)} ${y}`;
+  const fx = 200 + 14 * Math.sin((base - top) / 45);
+  const petals = Array.from({ length: 8 }, (_, i) => `<ellipse cx="0" cy="-25" rx="11" ry="19" transform="rotate(${i * 45})" fill="var(--sun)"/>`).join("");
+  const label = total ? `Plant with ${done} of ${plural(total, "leaf").replace("leafs", "leaves")} grown` : "Plant without leaves yet";
+  return `<svg viewBox="40 10 320 390" role="img" aria-label="${label}">
+    <path d="${stem}" fill="none" stroke="var(--leaf2)" stroke-width="8" stroke-linecap="round"/>${leaves}
+    <g transform="translate(${fx} ${top - 4})">${full ? `${petals}<circle r="13" fill="var(--pot2)"/>` : '<ellipse cy="-6" rx="9" ry="14" fill="var(--leaf)"/>'}</g>
+    <path d="M138 318H262L248 400H152Z" fill="var(--pot)"/><path d="M222 318H262L248 400H214Z" fill="var(--pot2)"/>
+    <rect x="128" y="296" width="144" height="28" rx="5" fill="var(--pot)"/><path d="M226 296H267a5 5 0 0 1 5 5V319a5 5 0 0 1-5 5H226Z" fill="var(--pot2)"/></svg>`;
+}
+
+function renderToday() {
+  const d = data.days[day], total = data.habits.length;
+  const done = data.habits.filter((h) => Grow.isDone(data, h.id, day)).length;
+  $("dayLabel").textContent = fmtDay(day, { weekday: "long", day: "numeric", month: "long" });
+  $("nextDay").disabled = day >= today;
+  $("backToday").hidden = day === today;
+  $("todayTitle").textContent = !total ? "Plant your first habit"
+    : done === total ? "Everything done. In full bloom."
+    : done ? `${done} of ${plural(total, "habit")} done`
+    : day === today ? "What will you grow today?" : "Nothing ticked on this day";
+  $("todayHabits").innerHTML = data.habits.map((h) => {
+    const { current } = Grow.streaks(data, h.id, today);
+    return `<label class="check"><input type="checkbox" id="t-${h.id}" data-habit="${h.id}" data-day="${day}" ${Grow.isDone(data, h.id, day) ? "checked" : ""}>
+      <span>${esc(h.name)}</span>${current > 1 ? `<small>${current}-day streak</small>` : ""}</label>`;
+  }).join("") || '<p><a href="#habits">Add a habit</a> and it becomes a leaf here.</p>';
+  $("plant").innerHTML = plantSvg(total, done);
+  $("tasks").innerHTML = [0, 1, 2].map((i) => {
+    const t = d?.tasks[i] || { text: "", done: false };
+    return `<div class="task"><input type="checkbox" id="done-${i}" data-task="${i}" aria-label="Priority ${i + 1} done" ${t.done ? "checked" : ""}>
+      <input id="task-${i}" data-task="${i}" maxlength="200" autocomplete="off" aria-label="Priority ${i + 1}" placeholder="${["The one thing that matters most", "Second", "Third"][i]}" value="${esc(t.text)}"></div>`;
+  }).join("");
+  $("mood").innerHTML = Grow.MOODS.map((m, i) =>
+    `<label><input type="radio" name="dayMood" id="mood-${i}" value="${i + 1}" ${d?.mood === i + 1 ? "checked" : ""}><span>${m}</span></label>`).join("");
+  $("sleep").value = d?.sleep ?? "";
+  $("note").value = d?.note ?? "";
+}
+
+// ---------- Habits ----------
+let yearHabit = "";
+function renderHabits() {
+  const week = Array.from({ length: 7 }, (_, i) => Grow.addDays(today, i - 6));
+  $("habitList").innerHTML = data.habits.map((h) => {
+    const s = Grow.streaks(data, h.id, today);
+    return `<div class="habit">
+      <input class="name" id="n-${h.id}" data-rename="${h.id}" maxlength="60" aria-label="Habit name" value="${esc(h.name)}">
+      <div class="week">${week.map((k) => `<label>${fmtDay(k, { weekday: "short" }).slice(0, 2)}<input type="checkbox" id="w-${h.id}-${k}" data-habit="${h.id}" data-day="${k}"
+        aria-label="${esc(h.name)}, ${fmtDay(k, { weekday: "long", day: "numeric", month: "long" })}" ${Grow.isDone(data, h.id, k) ? "checked" : ""}></label>`).join("")}</div>
+      <div class="streak">${plural(s.current, "day")}<small>best ${s.best}</small></div>
+      <button class="plain del" data-delhabit="${h.id}" aria-label="Delete ${esc(h.name)}">Delete</button></div>`;
+  }).join("") || "<p>No habits yet. Start with one that takes less than ten minutes.</p>";
+
+  if (!data.habits.some((h) => h.id === yearHabit)) yearHabit = "";
+  $("yearPick").innerHTML = `<option value="">All habits</option>` + data.habits.map((h) => `<option value="${h.id}">${esc(h.name)}</option>`).join("");
+  $("yearPick").value = yearHabit;
+  const start = Grow.addDays(Grow.weekStart(today), -52 * 7);
+  let cells = "", months = "", active = 0, lastMonth = "";
+  for (let i = 0; i < 53 * 7; i++) {
+    const k = Grow.addDays(start, i);
+    if (i % 7 === 0) {
+      const m = fmtDay(k, { month: "short" });
+      months += `<span>${m !== lastMonth && i < 51 * 7 ? m : ""}</span>`;
+      lastMonth = m;
+    }
+    const v = k > today ? 0 : Grow.dayShare(data, k, yearHabit);
+    if (v) active++;
+    cells += `<i ${k > today ? 'class="future"' : ""} style="--v:${v.toFixed(2)}" title="${fmtDay(k, { day: "numeric", month: "short", year: "numeric" })}: ${Math.round(v * 100)}%"></i>`;
+  }
+  $("yearText").textContent = active ? `${plural(active, "active day")} in the past year. Darker means more done.` : "Each day you tick a habit fills a square here.";
+  const scroll = $("year").scrollLeft, had = $("year").childElementCount;
+  $("year").innerHTML = `<div class="months">${months}</div><div class="grid">${cells}</div>`;
+  $("year").scrollLeft = had ? scroll : 1e6;
+}
+
+// ---------- Study ----------
+const form = $("sessionForm");
+$("method").innerHTML = Object.entries(Grow.METHODS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("") + '<option value="other">Other</option>';
+const QUESTIONS = [
+  ["focus", "Focus, from 1 (scattered) to 5 (deep)", [1, 2, 3, 4, 5].map((n) => [n, n])],
+  ["recall", "Can you recall 70% without looking?", [["yes", "Yes"], ["almost", "Almost"], ["no", "No"]]],
+  ["timeFeel", "How did time feel? (optional)", [["short", "Short"], ["normal", "Normal"], ["long", "Long"]]],
+  ["repeat", "Use this method again tomorrow? (optional)", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]]],
+];
+$("afterQuestions").innerHTML = QUESTIONS.map(([name, text, opts]) => `<fieldset><legend>${text}</legend><div class="choices">${opts.map(([v, t]) =>
+  `<label><input type="radio" name="${name}" value="${v}"><span>${t}</span></label>`).join("")}</div></fieldset>`).join("");
+
+function fillForm(v = {}) {
+  form.reset();
+  for (const [k, x] of Object.entries({ date: today, method: "practice_questions", mood: "neutral", ...v }))
+    if (form.elements[k] && x !== null) form.elements[k].value = x;
+  $("otherWrap").hidden = $("method").value !== "other";
+  $("formError").textContent = "";
+}
+const readForm = () => Object.fromEntries(new FormData(form));
+function setEditing(id) {
+  editing = id;
+  $("formTitle").textContent = id ? "Edit session" : "Log a session";
+  $("saveSession").textContent = id ? "Save changes" : "Save session";
+  $("cancelEdit").hidden = !id;
+}
+function stopEditing() {
+  setEditing(null);
+  fillForm(readJson(DRAFT_KEY) || {});
+}
+form.addEventListener("input", () => {
+  $("otherWrap").hidden = $("method").value !== "other";
+  if (editing) return;
+  const draft = readForm();
+  if (draft.date === today) delete draft.date; // an unfinished form must not keep yesterday's date
+  store(DRAFT_KEY, draft);
+});
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = readForm(), minutes = f.minutes === "" ? null : Number(f.minutes);
+  const error = !Grow.isDay(f.date) || f.date > today ? "Pick a date that is not in the future."
+    : form.elements.minutes.validity.badInput || (minutes !== null && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440)) ? "Minutes must be a whole number from 1 to 1440."
+    : !f.focus ? "Choose your focus level." : !f.recall ? "Answer the recall question." : "";
+  $("formError").textContent = error;
+  if (error) return;
+  const s = Grow.cleanSession({ ...f, id: editing || Grow.newId(), minutes, focus: Number(f.focus), goal: f.goal.trim(), insight: f.insight.trim(),
+    method: f.method === "other" ? f.other.trim() : f.method });
+  const at = data.sessions.findIndex((x) => x.id === editing);
+  if (at >= 0) data.sessions[at] = s; else data.sessions.push(s);
+  if (!save()) return;
+  toast(at >= 0 ? "Changes saved" : "Session saved");
+  if (!editing) localStorage.removeItem(DRAFT_KEY);
+  stopEditing();
+  render();
+});
+$("cancelEdit").onclick = stopEditing;
+
+function renderStudy() {
+  $("date").max = today;
+  const stats = Grow.methodStats(data.sessions), from = Grow.weekStart(today);
+  const week = data.sessions.filter((s) => s.date >= from && s.date <= today);
+  const focus = week.filter((s) => s.focus), mins = week.reduce((t, s) => t + (s.minutes || 0), 0);
+  $("verdict").textContent = Grow.verdict(stats);
+  $("methods").innerHTML = stats.map((m) => `<div class="bar ${m.enough ? "" : "early"}"><div><span>${esc(m.name)}</span><span>${m.score}%</span></div>
+    <b style="--w:${m.score}%"></b><small>${plural(m.count, "session")}${m.enough ? "" : ", too few to compare"}</small></div>`).join("")
+    + (stats.length ? "<p><small>Score: half focus, half recall.</small></p>" : "");
+  $("weekStats").innerHTML = [["sessions this week", week.length], ["studied this week", mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`],
+    ["average focus", focus.length ? (focus.reduce((t, s) => t + s.focus, 0) / focus.length).toFixed(1) : "–"]].map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("");
+  const list = Grow.newestFirst(data.sessions);
+  $("sessions").innerHTML = list.slice(0, shownSessions).map((s) => `<div class="session">
+    <strong>${esc(s.goal || Grow.methodName(s.method))}</strong>
+    <p><small>${[fmtDay(s.date, { day: "numeric", month: "short", year: "numeric" }), s.goal && esc(Grow.methodName(s.method)), s.minutes && `${s.minutes} min`, s.focus && `focus ${s.focus}`, s.recall && `recall: ${s.recall}`].filter(Boolean).join(" · ")}</small></p>
+    ${s.insight ? `<p>${esc(s.insight)}</p>` : ""}
+    <button class="plain" data-edit="${s.id}">Edit</button><button class="plain" data-delsession="${s.id}">Delete</button></div>`).join("")
+    + (list.length > shownSessions ? '<button class="ghost" id="moreSessions">Show more</button>' : "") || "<p>No sessions yet.</p>";
+}
+let shownSessions = 10;
+
+// ---------- Timer: stored as timestamps, so a reload or a sleeping phone does not stop it ----------
+let timer = { started: null, kept: 0, target: 25, rang: false, ...readJson(TIMER_KEY) };
+let audio;
+const elapsed = () => timer.kept + (timer.started ? Date.now() - timer.started : 0);
+function beep() {
+  if (!audio) return;
+  for (const t of [0, 0.35]) {
+    const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + t;
+    o.frequency.value = 660; g.gain.setValueAtTime(0.2, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.3);
+    o.connect(g).connect(audio.destination); o.start(at); o.stop(at + 0.3);
+  }
+}
+function tick() {
+  const sec = Math.floor(elapsed() / 1000), h = Math.floor(sec / 3600);
+  const text = `${h ? `${h}:` : ""}${String(Math.floor(sec / 60) % 60).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+  const reached = timer.target > 0 && sec >= timer.target * 60;
+  $("clock").textContent = text;
+  $("timerText").textContent = reached ? `${timer.target} minutes reached. Take a break or keep going.` : timer.started ? "Studying" : sec ? "Paused" : "Put your phone away, then start.";
+  $("timerGo").textContent = timer.started ? "Pause" : sec ? "Resume" : "Start";
+  $("timerEnd").disabled = !elapsed();
+  document.title = timer.started ? `${text} Grow` : "Grow";
+  if (reached && timer.started && !timer.rang) { timer.rang = true; store(TIMER_KEY, timer); beep(); }
+}
+$("timerGo").onclick = () => {
+  if (timer.started) { timer.kept = elapsed(); timer.started = null; }
+  else { timer.started = Date.now(); audio ??= new AudioContext(); audio.resume(); }
+  store(TIMER_KEY, timer); tick();
+};
+$("timerEnd").onclick = () => {
+  const minutes = Math.min(1440, Math.max(1, Math.round(elapsed() / 60000)));
+  timer = { started: null, kept: 0, target: timer.target, rang: false };
+  store(TIMER_KEY, timer); tick();
+  if (editing) stopEditing();
+  $("minutes").value = minutes;
+  form.dispatchEvent(new Event("input"));
+  form.scrollIntoView();
+  $("goal").focus({ preventScroll: true });
+};
+$("targets").addEventListener("change", (e) => { timer.target = Number(e.target.value); timer.rang = false; store(TIMER_KEY, timer); tick(); });
+
+// ---------- Data ----------
+function renderData() {
+  $("dataSummary").textContent = `Stored now: ${plural(data.habits.length, "habit")}, ${plural(Object.keys(data.days).length, "day")} and ${plural(data.sessions.length, "study session")}.`;
+}
+$("exportBtn").onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  Object.assign(document.createElement("a"), { href: url, download: `grow-backup-${today}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$("importFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  let raw = null;
+  try { raw = JSON.parse(await file.text()); } catch { /* reported below */ }
+  e.target.value = "";
+  const before = data;
+  if (Array.isArray(raw)) {
+    const same = (s) => JSON.stringify({ ...s, id: "" }), have = new Set(data.sessions.map(same));
+    const added = Grow.fromOldTracker(raw).filter((s) => !have.has(same(s)));
+    data = { ...data, sessions: [...data.sessions, ...added] };
+    if (!save()) { data = before; return; }
+    toast(`${plural(added.length, "session")} added`, () => { data = before; });
+  } else if (raw && raw.version === 1 && Array.isArray(raw.habits) && Array.isArray(raw.sessions)) {
+    const next = Grow.clean(raw);
+    if (!confirm(`Replace everything here with this backup (${plural(next.habits.length, "habit")}, ${plural(next.sessions.length, "session")})?`)) return;
+    data = next;
+    if (!save()) { data = before; return; }
+    toast("Backup restored", () => { data = before; });
+  } else return toast("This file is not a Grow backup.");
+  stopEditing(); render();
+};
+$("resetBtn").onclick = () => {
+  if (!confirm("Delete all habits, days and sessions? This cannot be undone.")) return;
+  data = Grow.empty();
+  for (const k of [OLD_KEY, DRAFT_KEY, `${KEY}-damaged`, `${OLD_KEY}-damaged`]) localStorage.removeItem(k);
+  save(); stopEditing(); render(); toast("All data deleted");
+};
+
+// ---------- Events ----------
+$("prevDay").onclick = () => { day = Grow.addDays(day, -1); render(); };
+$("nextDay").onclick = () => { if (day < today) day = Grow.addDays(day, 1); render(); };
+$("backToday").onclick = () => { day = today; render(); };
+$("yearPick").onchange = (e) => { yearHabit = e.target.value; render(); };
+$("addHabit").onsubmit = (e) => {
+  e.preventDefault();
+  const name = $("habitName").value.trim();
+  if (!name) return;
+  data.habits.push({ id: Grow.newId(), name, created: today });
+  $("habitName").value = "";
+  save(); render();
+};
+// Text fields save while typing and do not redraw, so focus and clicks are never lost.
+$("view-today").addEventListener("input", (e) => {
+  const t = e.target;
+  if (t.dataset.habit) return;
+  const d = dayData(day);
+  if (t.dataset.task) d.tasks[t.dataset.task][t.type === "checkbox" ? "done" : "text"] = t.type === "checkbox" ? t.checked : t.value;
+  else if (t.name === "dayMood") d.mood = Number(t.value);
+  else if (t.id === "sleep") d.sleep = t.value !== "" && t.value >= 0 && t.value <= 24 ? Number(t.value) : null;
+  else if (t.id === "note") d.note = t.value;
+  save();
+});
+document.addEventListener("change", (e) => {
+  const { habit, day: key, rename } = e.target.dataset;
+  if (habit) { setHabit(habit, key, e.target.checked); render(); }
+  if (rename) {
+    const h = data.habits.find((x) => x.id === rename);
+    h.name = e.target.value.trim() || h.name;
+    e.target.value = h.name;
+    save();
+  }
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.id === "moreSessions") { shownSessions += 20; render(); }
+  if (b.dataset.delhabit) {
+    const i = data.habits.findIndex((h) => h.id === b.dataset.delhabit), [h] = data.habits.splice(i, 1);
+    save(); render(); toast(`Deleted ${h.name}`, () => data.habits.splice(i, 0, h));
+  }
+  if (b.dataset.delsession) {
+    const i = data.sessions.findIndex((s) => s.id === b.dataset.delsession), [s] = data.sessions.splice(i, 1);
+    if (editing === s.id) stopEditing();
+    save(); render(); toast("Session deleted", () => data.sessions.splice(i, 0, s));
+  }
+  if (b.dataset.edit) {
+    const s = data.sessions.find((x) => x.id === b.dataset.edit), known = Object.hasOwn(Grow.METHODS, s.method);
+    setEditing(s.id);
+    fillForm({ ...s, method: known ? s.method : "other", other: known ? "" : s.method });
+    form.scrollIntoView(); $("goal").focus({ preventScroll: true });
+  }
+});
+
+// ---------- Pages ----------
+const VIEWS = { today: renderToday, habits: renderHabits, study: renderStudy, data: renderData };
+const viewName = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.hash.slice(1) : "today");
+function render() {
+  const name = viewName(), focused = document.activeElement?.id;
+  for (const v of Object.keys(VIEWS)) $(`view-${v}`).hidden = v !== name;
+  document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  VIEWS[name]();
+  if (focused && document.activeElement?.id !== focused) $(focused)?.focus({ preventScroll: true });
+}
+function newDayCheck() {
+  const now = Grow.dayKey();
+  if (now === today) return;
+  if (day === today) day = now;
+  if (!editing && $("date").value === today) $("date").value = now;
+  today = now;
+  render();
+}
+addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
+addEventListener("storage", (e) => { if (e.key === KEY && e.newValue) { data = Grow.clean(JSON.parse(e.newValue)); render(); } });
+document.addEventListener("visibilitychange", newDayCheck);
+setInterval(() => { newDayCheck(); if (timer.started) tick(); }, 250);
+
+document.querySelector(`[name=target][value="${[25, 50, 0].includes(timer.target) ? timer.target : 25}"]`).checked = true;
+stopEditing();
+tick();
+render();
+}
