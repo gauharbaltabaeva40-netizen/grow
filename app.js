@@ -380,7 +380,7 @@ $("exportBtn").onclick = async () => {
   Object.assign(document.createElement("a"), { href: url, download: `grow-backup-${today}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-$("importFile").onchange = async (e) => {
+async function importFile(e) {
   const file = e.target.files[0];
   if (!file) return;
   let raw = null;
@@ -393,6 +393,8 @@ $("importFile").onchange = async (e) => {
     return;
   }
   if (raw && raw.kind === "plan") {
+    const fresh = (Array.isArray(raw.dreams) ? raw.dreams : []).filter((d) => d?.photo && !data.dreams.some((x) => x.title === d.title));
+    if (fresh.length) await addDreams(fresh);
     plan.load(raw);
     location.hash = raw.videos ? "plan" : "today";
     render();
@@ -415,7 +417,8 @@ $("importFile").onchange = async (e) => {
     toast("Backup restored", () => { data = before; });
   } else return toast("This file is not a Grow backup.");
   stopEditing(); render();
-};
+}
+document.addEventListener("change", (e) => { if (e.target.matches("[data-import]")) importFile(e); });
 $("resetBtn").onclick = () => {
   if (!confirm(`Delete all habits, days, sessions, plans and dreams${sync.linked() ? " on every synced device" : ""}? This cannot be undone.`)) return;
   data = Grow.empty();

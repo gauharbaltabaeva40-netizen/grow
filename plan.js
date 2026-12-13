@@ -27,6 +27,8 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
   const REQUIRED = ["title", "date", "time", "start"];
   let tab = "videos", foodTab = "meals", today = Grow.dayKey(), open = null; // open: { list, id, idea } of the item in the form
 
+  const EMPTY = `<p>Nothing is loaded on this device yet. Choose your Grow file, or add things by hand.</p>
+    <label class="filebtn loadbtn">Load my file<input type="file" accept=".json,application/json" data-import></label>`;
   const span = (b) => (b.start ? `${b.start}${b.end ? `–${b.end}` : ""}` : "All day");
   const total = (list, field) => list.reduce((t, v) => t + (v[field] ?? 0), 0);
 
@@ -116,7 +118,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     const list = tab === "videos" ? videos : tab === "routine" ? [...data.routine].sort((a, b) => a.start.localeCompare(b.start)) : data[tab];
     const opened = new Map([...document.querySelectorAll("#planList details")].map((x) => [x.id, x.open]));
     $("planList").innerHTML = list.length ? { videos: videosHtml, ideas: ideasHtml, routine: weekHtml, notes: (x) => notesHtml(x) }[tab](list)
-      : '<p>Nothing here yet. Add it by hand, or load a plan file on the <a href="#data">Data</a> page.</p>';
+      : EMPTY;
     document.querySelectorAll("#planList details").forEach((x) => { x.open = opened.get(x.id) ?? x.open; });
   }
   $("planTabs").onchange = (e) => { tab = e.target.value; render(); };
@@ -141,7 +143,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     document.querySelector(`[name=foodTab][value=${foodTab}]`).checked = true;
     $("foodAdd").textContent = `Add ${FORMS[foodTab].name}`;
     $("foodList").innerHTML = list.length ? { meals: menuHtml, shopping: shoppingHtml, foodNotes: (x) => notesHtml(x, "foodNotes") }[foodTab](list)
-      : '<p>Nothing here yet. Add it by hand, or load a plan file on the <a href="#data">Data</a> page.</p>';
+      : EMPTY;
   }
   $("foodTabs").onchange = (e) => { foodTab = e.target.value; render(); };
   $("foodAdd").onclick = () => openForm(foodTab, null);

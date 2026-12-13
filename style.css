@@ -169,3 +169,4 @@ button.menuday{display:grid;grid-template-columns:104px repeat(3,minmax(0,1fr));
 @media(max-width:760px){#mealList,button.menuday{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){header nav{overflow-x:auto}header nav a{padding-inline:3px;font-size:15px}}
 .daynav #dayPick{width:auto;min-height:44px}
+.loadbtn{width:max-content}
