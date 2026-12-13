@@ -127,3 +127,33 @@ dialog .check{margin-top:16px;padding-inline:0;background:none}
 #syncStatus.bad{color:var(--bad);font-weight:600}
 .narrow h1{margin-bottom:12px}
 @media(max-width:480px){.brand{display:none}header nav{width:100%;justify-content:space-between}}
+
+.dayplan{padding-block:36px 8px}.dayplanhead{display:flex;align-items:baseline;gap:14px}.dayplanhead p{margin:0;color:var(--soft)}.dayplanhead button{margin-left:auto;padding-right:0}
+#agenda{list-style:none;margin:0;padding:0}
+.block{display:grid;grid-template-columns:auto 104px minmax(0,1fr);gap:4px 14px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.block time,.video time,.slot time{font-variant-numeric:tabular-nums;white-space:nowrap}.block>time,.block strong{line-height:26px}
+.block p{margin:0}.block.done>:not(input){color:var(--soft)}.block.done .item,.block.done p{text-decoration:line-through}
+.block.now{background:var(--sky);margin-inline:-14px;padding-inline:14px;border-radius:12px;border-color:transparent}.block.now+.block{border-color:transparent}
+button.item,button.video,button.slot{display:block;width:100%;min-height:44px;padding:8px 0;border:0;border-radius:0;background:none;color:inherit;font-weight:400;text-align:left;overflow-wrap:anywhere}
+button.item:hover,button.video:hover strong,button.slot:hover strong{text-decoration:underline;text-underline-offset:3px}
+.item small,.video small{display:block;font-size:14px;color:var(--soft)}
+#planText{margin-top:10px}#planStats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.planbar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:24px}
+#planList summary{display:flex;align-items:baseline;gap:14px;padding:14px 0;border-top:1px solid var(--line);cursor:pointer}
+#planList summary h2{margin:0}#planList summary small{color:var(--soft);font-size:15px}#planList summary::after{content:"+";margin-left:auto;font-size:24px;line-height:1}#planList [open] summary::after{content:"−"}
+button.video{display:grid;grid-template-columns:104px 52px minmax(0,1fr) auto;gap:2px 14px;align-items:baseline;padding:10px 0}
+button.video.first{border-top:1px solid var(--line)}.video>span:first-child{font-weight:600}.video strong{font-weight:600}
+.video em{font-style:normal;font-size:14px;padding:2px 10px;border-radius:8px;border:1px solid var(--line)}
+.video em.s1,.video em.s2{background:var(--sky);border-color:var(--sky)}.video em.s3{background:var(--leaf);border-color:var(--leaf);color:var(--onleaf)}
+.routine{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:36px 48px}
+button.slot{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;padding:10px 0;border-top:1px solid var(--line)}.slot span strong{display:block}
+button.note{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
+#planDialog[open]{display:block;width:min(680px,calc(100vw - 24px))}#planForm{padding:24px}
+#planFields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 12px}#planFields>div{grid-column:span 6}#planFields>.half{grid-column:span 3}#planFields>.third{grid-column:span 2}
+#planFields textarea{field-sizing:content;min-height:70px}
+@media(max-width:760px){
+  header nav a{padding-inline:5px}#planStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .block{grid-template-columns:auto minmax(0,1fr)}.block>div{grid-column:2}
+  button.video{grid-template-columns:52px minmax(0,1fr) auto}button.video>span:first-child{grid-column:1/-1}button.video>span:empty{display:none}
+  button.note{grid-template-columns:minmax(0,1fr);gap:2px}#planForm{padding:18px}#planFields>.third:has([type=date]){grid-column:span 6}#planFields>.third:has([type=time]){grid-column:span 3}
+}

@@ -54,13 +54,15 @@ let editing = null;   // id of the session being edited
 save();
 
 function dayData(key) {
-  return (data.days[key] ??= { mood: null, sleep: null, people: null, note: "", habits: {}, tasks: [0, 1, 2].map(() => ({ text: "", done: false })) });
+  return (data.days[key] ??= { mood: null, sleep: null, people: null, note: "", habits: {}, blocks: {}, tasks: [0, 1, 2].map(() => ({ text: "", done: false })) });
 }
 function setHabit(id, key, on) {
   const d = dayData(key);
   if (on) d.habits[id] = true; else delete d.habits[id];
   save();
 }
+
+const plan = startPlan({ $, esc, plural, fmtDay, getData: () => data, setData: (next) => { data = next; }, dayData, save: () => save(), render: () => render(), toast });
 
 // ---------- Today ----------
 function plantSvg(total, done) {
@@ -113,6 +115,7 @@ function renderToday() {
   $("sleep").value = d?.sleep ?? "";
   $("people").value = d?.people ?? "";
   $("note").value = d?.note ?? "";
+  plan.renderDay(day, today);
   renderWeekly();
 }
 
@@ -364,7 +367,7 @@ $("targets").addEventListener("change", (e) => { timer.target = Number(e.target.
 
 // ---------- Data ----------
 function renderData() {
-  $("dataSummary").textContent = `Stored now: ${plural(data.habits.length, "habit")}, ${plural(Object.keys(data.days).length, "day")}, ${plural(data.sessions.length, "study session")} and ${plural(data.dreams.length, "dream")}.`;
+  $("dataSummary").textContent = `Stored now: ${plural(data.habits.length, "habit")}, ${plural(Object.keys(data.days).length, "day")}, ${plural(data.sessions.length, "study session")}, ${plural(data.dreams.length, "dream")} and ${plural(data.videos.length, "planned video")}.`;
 }
 $("exportBtn").onclick = async () => {
   const dreams = [];
@@ -383,6 +386,11 @@ $("importFile").onchange = async (e) => {
   if (raw && raw.kind === "dreams" && Array.isArray(raw.dreams)) {
     await addDreams(raw.dreams);
     location.hash = "dreams";
+    return;
+  }
+  if (raw && raw.kind === "plan" && Array.isArray(raw.videos)) {
+    plan.load(raw);
+    location.hash = "plan";
     return;
   }
   if (Array.isArray(raw)) {
@@ -404,7 +412,7 @@ $("importFile").onchange = async (e) => {
   stopEditing(); render();
 };
 $("resetBtn").onclick = () => {
-  if (!confirm(`Delete all habits, days, sessions and dreams${sync.linked() ? " on every synced device" : ""}? This cannot be undone.`)) return;
+  if (!confirm(`Delete all habits, days, sessions, plans and dreams${sync.linked() ? " on every synced device" : ""}? This cannot be undone.`)) return;
   data = Grow.empty();
   GrowPhotos.clear().catch((e) => console.warn(e));
   for (const k of [OLD_KEY, DRAFT_KEY, `${KEY}-damaged`, `${OLD_KEY}-damaged`]) localStorage.removeItem(k);
@@ -427,7 +435,7 @@ $("addHabit").onsubmit = (e) => {
 // Text fields save while typing and do not redraw, so focus and clicks are never lost.
 $("view-today").addEventListener("input", (e) => {
   const t = e.target;
-  if (t.dataset.habit || t.id === "weight") return;
+  if (t.dataset.habit || t.dataset.block || t.id === "weight") return;
   const d = dayData(day);
   if (t.dataset.task) d.tasks[t.dataset.task][t.type === "checkbox" ? "done" : "text"] = t.type === "checkbox" ? t.checked : t.value;
   else if (t.name === "dayMood") d.mood = Number(t.value);
@@ -438,7 +446,8 @@ $("view-today").addEventListener("input", (e) => {
   if (t.id === "people") renderWeekly(true);
 });
 document.addEventListener("change", (e) => {
-  const { habit, day: key, rename } = e.target.dataset;
+  const { habit, day: key, rename, block } = e.target.dataset;
+  if (block) plan.tick(block, e.target.checked);
   if (habit) { setHabit(habit, key, e.target.checked); render(); }
   if (rename) {
     const h = data.habits.find((x) => x.id === rename);
@@ -479,7 +488,7 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- Pages ----------
-const VIEWS = { today: renderToday, habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
+const VIEWS = { today: renderToday, plan: () => plan.renderPlan(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
 const viewName = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.hash.slice(1) : "today");
 function render() {
   const name = viewName(), focused = document.activeElement?.id;
@@ -499,6 +508,7 @@ function newDayCheck() {
 addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
 addEventListener("storage", (e) => { if (e.key === KEY && e.newValue) { data = Grow.clean(JSON.parse(e.newValue)); render(); } });
 document.addEventListener("visibilitychange", newDayCheck);
+setInterval(() => plan.markNow(), 20000);
 setInterval(() => { newDayCheck(); if (timer.started) tick(); }, 250);
 
 document.querySelector(`[name=target][value="${[25, 50, 0].includes(timer.target) ? timer.target : 25}"]`).checked = true;

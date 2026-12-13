@@ -1,0 +1,161 @@
+// The Plan page, the day plan on the Today page, and the form that edits both. Rules are in logic.js.
+const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, render, toast }) => {
+  const options = (list) => Object.entries(list).map(([v, t]) => [v, t]);
+  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  // [name, label, input type or options, width]. "film.date" is stored as film: { date }.
+  const FORMS = {
+    videos: { name: "video", fields: [
+      ["title", "Title", "text"], ["status", "Status", options(Grow.STATUS), "half"], ["topic", "Topic", "text", "half"],
+      ["hook", "Hook, the first 3 seconds", "area"], ["body", "What it covers", "area"], ["cta", "Call to action", "area"],
+      ["date", "Publish on", "date", "half"], ["time", "At", "time", "half"],
+      ["film.date", "Film on", "date", "third"], ["film.start", "From", "time", "third"], ["film.end", "To", "time", "third"],
+      ["edit.date", "Edit on", "date", "third"], ["edit.start", "From", "time", "third"], ["edit.end", "To", "time", "third"],
+      ["views", "Views", "number", "third"], ["followers", "Followers", "number", "third"], ["leads", "Leads", "number", "third"],
+      ["format", "Format", "text"],
+    ] },
+    routine: { name: "block", fields: [
+      ["weekday", "Day", options(DAYS), "half"], ["kind", "Kind", options(Grow.KINDS), "half"],
+      ["start", "From", "time", "half"], ["end", "To (optional)", "time", "half"], ["text", "What to do", "area"],
+    ] },
+    notes: { name: "note", fields: [["title", "Title", "text"], ["text", "Note", "area"]] },
+  };
+  const REQUIRED = ["title", "date", "time", "start"];
+  let tab = "videos", today = Grow.dayKey(), open = null; // open: { list, id } of the item in the form
+
+  const span = (b) => (b.start ? `${b.start}${b.end ? `–${b.end}` : ""}` : "All day");
+  const total = (list, field) => list.reduce((t, v) => t + (v[field] ?? 0), 0);
+
+  // ---------- Today ----------
+  let page = null, shown = null; // the day open on the Today page, and the day whose plan is listed: the same one or the next
+  function renderDay(day, now) {
+    if (page !== day) shown = day;
+    page = day; today = now;
+    const ahead = shown !== day, blocks = Grow.agenda(getData(), shown);
+    $("dayPlan").hidden = !getData().videos.length && !getData().routine.length;
+    $("dayPlanTitle").textContent = ahead ? `Plan for ${fmtDay(shown, { weekday: "long" })}` : "Day plan";
+    $("dayPlanNext").textContent = ahead ? "Back" : "See next day";
+    $("dayPlanText").textContent = !blocks.length ? "Nothing planned." : `${blocks.filter((b) => b.done).length} of ${blocks.length} done`;
+    $("agenda").innerHTML = blocks.map((b) => `<li class="block ${b.done ? "done" : ""}" data-start="${b.start ?? ""}" data-end="${b.end ?? ""}">
+      <input type="checkbox" id="b-${b.id}" data-block="${b.id}" aria-label="${Grow.KINDS[b.kind]}, ${span(b)}, done" ${b.done ? "checked" : ""}>
+      <time>${span(b)}</time>
+      <div><strong>${Grow.KINDS[b.kind]}</strong>${b.videos.length
+        ? b.videos.map((v) => `<button class="item" data-edititem="videos" data-id="${v.id}">${esc(v.title)}${b.videos.length === 1 && v.hook ? `<small>${esc(v.hook)}</small>` : ""}</button>`).join("")
+        : `<p>${esc(b.text)}</p>`}</div></li>`).join("");
+    markNow();
+  }
+  $("dayPlanNext").onclick = () => { shown = shown === page ? Grow.addDays(page, 1) : page; render(); };
+  function markNow() {
+    const t = new Date().toTimeString().slice(0, 5);
+    document.querySelectorAll("#agenda .block").forEach((li) => {
+      const { start, end } = li.dataset;
+      li.classList.toggle("now", shown === Grow.dayKey() && start !== "" && end !== "" && start <= t && t < end);
+    });
+  }
+  function tick(id, on) {
+    const data = getData(), day = shown, b = Grow.agenda(data, day).find((x) => x.id === id);
+    if (!b) return;
+    const step = Grow.STEP[b.kind];
+    if (b.videos.length) for (const v of b.videos) v.status = on ? Math.max(v.status, step) : Math.min(v.status, step - 1);
+    else if (on) dayData(day).blocks[id] = true;
+    else delete dayData(day).blocks[id];
+    save(); render();
+  }
+
+  // ---------- Plan page ----------
+  function videosHtml(list) {
+    const weeks = new Map();
+    for (const v of list) weeks.set(Grow.weekStart(v.date), [...(weeks.get(Grow.weekStart(v.date)) ?? []), v]);
+    const current = [...weeks.keys()].find((w) => Grow.addDays(w, 6) >= today) ?? [...weeks.keys()].at(-1);
+    const d = (k) => fmtDay(k, { day: "numeric", month: "short" });
+    return [...weeks].map(([week, items]) => {
+      let last = "";
+      return `<details ${week === current ? "open" : ""}><summary><h2>${d(week)} to ${d(Grow.addDays(week, 6))}</h2>
+        <small>${items.filter((v) => v.status === 3).length} of ${items.length} published</small></summary>${items.map((v) => {
+        const label = v.date === last ? "" : fmtDay(v.date, { weekday: "short", day: "numeric", month: "short" });
+        last = v.date;
+        return `<button class="video ${label ? "first" : ""}" data-edititem="videos" data-id="${v.id}"><span>${label}</span><time>${v.time}</time>
+          <span><strong>${esc(v.title)}</strong><small>${esc([v.topic, v.format].filter(Boolean).join(", "))}</small></span><em class="s${v.status}">${Grow.STATUS[v.status]}</em></button>`;
+      }).join("")}</details>`;
+    }).join("");
+  }
+  const weekHtml = (list) => `<div class="routine">${DAYS.map((name, i) => {
+    const blocks = list.filter((b) => b.weekday === i);
+    return blocks.length ? `<div><h2>${name}</h2>${blocks.map((b) => `<button class="slot" data-edititem="routine" data-id="${b.id}"><time>${span(b)}</time>
+      <span><strong>${Grow.KINDS[b.kind]}</strong>${esc(b.text)}</span></button>`).join("")}</div>` : "";
+  }).join("")}</div>`;
+  const notesHtml = (list) => list.map((n) => `<button class="slot note" data-edititem="notes" data-id="${n.id}"><strong>${esc(n.title)}</strong><span>${esc(n.text)}</span></button>`).join("");
+
+  function renderPlan(now) {
+    today = now;
+    const data = getData(), videos = [...data.videos].sort(Grow.byTime), out = videos.filter((v) => v.status === 3);
+    const next = videos.find((v) => v.status < 3 && v.date >= today), late = videos.filter((v) => v.status < 3 && v.date < today).length;
+    $("planText").textContent = next ? `Next video: ${fmtDay(next.date, { weekday: "long", day: "numeric", month: "long" })} at ${next.time}.${late ? ` ${plural(late, "earlier video")} not published.` : ""}`
+      : videos.length ? `No videos ahead.${late ? ` ${plural(late, "earlier video")} not published.` : ""}` : "Know what to do before the day starts.";
+    $("planStats").hidden = !videos.length;
+    $("planStats").innerHTML = [["published", `${out.length}/${videos.length}`], ["views", total(videos, "views")], ["new followers", total(videos, "followers")], ["leads", total(videos, "leads")]]
+      .map(([t, v]) => `<div><dt>${t}</dt><dd>${v.toLocaleString("en-GB")}</dd></div>`).join("");
+    document.querySelector(`[name=planTab][value=${tab}]`).checked = true;
+    $("planAdd").textContent = `Add ${FORMS[tab].name}`;
+    const list = tab === "videos" ? videos : tab === "routine" ? [...data.routine].sort((a, b) => a.start.localeCompare(b.start)) : data.notes;
+    const opened = [...document.querySelectorAll("#planList details")].map((x) => x.open);
+    $("planList").innerHTML = list.length ? { videos: videosHtml, routine: weekHtml, notes: notesHtml }[tab](list)
+      : '<p>Nothing here yet. Add it by hand, or load a plan file on the <a href="#data">Data</a> page.</p>';
+    document.querySelectorAll("#planList details").forEach((x, i) => { if (i in opened) x.open = opened[i]; });
+  }
+  $("planTabs").onchange = (e) => { tab = e.target.value; render(); };
+  $("planAdd").onclick = () => openForm(tab, null);
+
+  // ---------- Form ----------
+  const form = $("planForm");
+  function openForm(list, id) {
+    const { name, fields } = FORMS[list], item = getData()[list].find((x) => x.id === id) ?? { date: today, time: "13:00", status: 0, weekday: 0, kind: "study", start: "09:00" };
+    open = { list, id };
+    $("planFormTitle").textContent = `${id ? "Edit" : "New"} ${name}`;
+    $("planDelete").hidden = !id;
+    $("planFields").innerHTML = fields.map(([key, label, type, width = ""]) => {
+      const value = key.split(".").reduce((o, k) => o?.[k], item) ?? "", must = REQUIRED.includes(key) ? "required" : "", at = `id="p-${key}" name="${key}" ${must}`;
+      return `<div class="${width}"><label for="p-${key}">${label}</label>${Array.isArray(type)
+        ? `<select ${at}>${type.map(([v, t]) => `<option value="${v}" ${String(value) === v ? "selected" : ""}>${t}</option>`).join("")}</select>`
+        : type === "area" ? `<textarea ${at} rows="2" maxlength="1000">${esc(value)}</textarea>`
+        : `<input ${at} type="${type}" ${type === "number" ? 'min="0" max="1000000000" step="1" inputmode="numeric"' : 'maxlength="200" autocomplete="off"'} value="${esc(value)}">`}</div>`;
+    }).join("");
+    $("planDialog").showModal();
+    $("planDialog").scrollTop = 0;
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const data = getData(), { list, id } = open, at = data[list].findIndex((x) => x.id === id);
+    const item = { ...(data[list][at] ?? { id: Grow.newId(), from: today }) };
+    for (const [key, , type] of FORMS[list].fields) {
+      const text = form.elements[key].value.trim(), [a, b] = key.split(".");
+      const value = type === "number" || ["status", "weekday"].includes(key) ? (text === "" ? null : Number(text)) : text;
+      if (b) item[a] = { ...item[a], [b]: value }; else item[a] = value;
+    }
+    const [clean] = Grow.clean({ [list]: [item] })[list];
+    if (at >= 0) data[list][at] = clean; else data[list].push(clean);
+    $("planDialog").close();
+    save(); render();
+  };
+  $("planCancel").onclick = () => $("planDialog").close();
+  $("planDelete").onclick = () => {
+    const { list, id } = open, data = getData(), at = data[list].findIndex((x) => x.id === id);
+    $("planDialog").close();
+    if (at < 0) return;
+    const [item] = data[list].splice(at, 1);
+    save(); render();
+    toast(`Deleted ${FORMS[list].name}`, () => getData()[list].splice(at, 0, item));
+  };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-edititem]");
+    if (b) openForm(b.dataset.edititem, b.dataset.id);
+  });
+
+  function load(pack) {
+    const before = getData(), next = Grow.addPlan(before, pack);
+    setData(next);
+    if (!save()) return setData(before);
+    tab = "videos";
+    toast(`Plan loaded: ${plural(next.videos.length, "video")}, ${plural(next.routine.length, "weekly block")}`, () => setData(before));
+  }
+  return { renderDay, renderPlan, markNow, tick, load };
+};
