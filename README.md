@@ -10,10 +10,10 @@ A personal growth space: daily check-in, habits and a study tracker.
 - **Dreams**: a dream map of photos, each with a next step and a year.
 - **Data**: backup and restore as a JSON file.
 
-No build step: open `index.html`. After changing a script or the styles, raise the `?v=` number in `index.html`, so browsers do not keep the old file. Data is kept only in the browser of each device.
+No build step: open `index.html`. After changing a script or the styles, raise the `?v=` number in `index.html`, so browsers do not keep the old file. Data is kept in the browser of each device, and synced if you turn that on.
 
-## Sync (off)
+## Sync
 
-The site can also sync devices through Supabase, and then opens only with a password. To turn it on: run `supabase.sql` in a project, add one user under Authentication > Users with the login from `config.js`, and fill in `url` and `key` there.
+Devices sync through Supabase without an account or password. The first device makes a random code (Data > Connect my devices); other devices join by scanning its QR code. The code never leaves the devices: data is encrypted with it before it is sent, so the database holds only unreadable text, and it accepts a single owner. To set it up elsewhere, run `supabase.sql` and fill in `config.js`; with empty values sync is off.
 
-`logic.js` holds the data rules, `merge.js` the sync rules, `sync.js` the Supabase connection, `plan.js` the plan, `app.js` the page, `style.css` the look.
+`logic.js` holds the data rules, `merge.js` the sync rules, `sync.js` the encrypted exchange, `qr.js` the QR code, `plan.js` the plan, `app.js` the page, `style.css` the look.

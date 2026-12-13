@@ -20,7 +20,7 @@ nav a[aria-current]{border-bottom-color:var(--sun)}
 
 .hero{background:var(--sky);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:end}
 .hero-text{padding-block:32px 40px;align-self:center}
-#plant svg,#lockPlant svg{display:block;width:100%;max-height:440px}
+#plant svg{display:block;width:100%;max-height:440px}
 .daynav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:18px;font-weight:600}
 #todayHabits{margin-top:20px;display:grid;gap:8px}
 .check{margin:0;display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 14px;background:var(--field);border-radius:12px;cursor:pointer;font-weight:600}
@@ -89,11 +89,6 @@ dl div{display:flex;flex-direction:column-reverse}dd{margin:0;font:700 30px/1.1 
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);padding:6px 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600}
 #toast:empty{display:none}#toast span{padding:8px 0}
 
-.locked>:not(#lock,script){display:none!important}body:not(.locked)>#lock{display:none}
-.locked{background:var(--sky)}
-#lock{min-height:100vh;min-height:100dvh;display:grid;align-content:center;justify-items:center;gap:8px;padding:24px 16px}
-#lockPlant{width:min(260px,60vw)}#lock form{width:100%;max-width:340px}#lock form p{margin:8px 0}#lock button{width:100%}
-#lockStatus{min-height:24px}#lockStatus.bad{color:var(--bad);font-weight:600}
 
 .weekly{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px;padding-block:40px 56px;background:var(--sky)}
 .weekly label{margin-top:0}.weekly .row{margin:0 0 10px}#weight{width:140px}
@@ -120,7 +115,7 @@ dialog .check{margin-top:16px;padding-inline:0;background:none}
 @media(max-width:760px){
   .weekly{grid-template-columns:minmax(0,1fr);gap:36px}#dreams{columns:2;column-gap:10px}.dream{margin-bottom:10px}.dream strong{font-size:17px}
   dialog[open]{grid-template-columns:minmax(0,1fr)}dialog img{max-height:38dvh}
-  .hero,.cols{grid-template-columns:minmax(0,1fr)}.hero{gap:0}.hero-text{padding-bottom:8px}#plant svg,#lockPlant svg{max-height:290px}
+  .hero,.cols{grid-template-columns:minmax(0,1fr)}.hero{gap:0}.hero-text{padding-bottom:8px}#plant svg{max-height:290px}
   .habit{grid-template-columns:minmax(0,1fr) auto}.habit .name{grid-column:1}.habit .del{grid-column:2;grid-row:1}.week{grid-column:1/-1}.streak{grid-column:1/-1;display:flex;gap:10px;align-items:baseline}
 }
 @media(prefers-reduced-motion:no-preference){.leaf{transition:transform .4s}}
@@ -170,3 +165,4 @@ button.menuday{display:grid;grid-template-columns:104px repeat(3,minmax(0,1fr));
 @media(max-width:480px){header nav{overflow-x:auto}header nav a{padding-inline:3px;font-size:15px}}
 .daynav #dayPick{width:auto;min-height:44px}
 .loadbtn{width:max-content}
+#qr svg{display:block;width:min(280px,100%);border-radius:12px;margin:16px 0}#syncStatus.bad{color:var(--bad);font-weight:600}#joinLink{flex:1;min-width:0}

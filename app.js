@@ -528,7 +528,6 @@ render();
 // Photos whose dream is gone (its undo has long expired).
 GrowPhotos.ids().then((ids) => ids.filter((id) => !data.dreams.some((d) => d.id === id)).forEach(GrowPhotos.remove)).catch((e) => console.warn(e));
 navigator.storage?.persist?.(); // asks the browser not to clear saved data when space runs low
-$("lockPlant").innerHTML = plantSvg(4, 4);
 
 // ---------- Sync ----------
 const isTyping = () => document.activeElement?.matches("main textarea, main input:not([type=checkbox], [type=radio])");
@@ -537,10 +536,8 @@ document.addEventListener("focusout", () => setTimeout(() => { if (redrawLater &
 sync = startSync({
   starters: STARTERS,
   photoArrived: () => { if (viewName() === "dreams") renderDreams(); },
-  async forget() {
-    for (const k of [KEY, OLD_KEY, DRAFT_KEY, TIMER_KEY, `${KEY}-damaged`, `${OLD_KEY}-damaged`]) localStorage.removeItem(k);
-    await GrowPhotos.clear();
-  },
+  toast,
+  joined: () => toast("This device is connected"),
   getData: () => data,
   setData(raw) {
     const next = Grow.clean(raw);

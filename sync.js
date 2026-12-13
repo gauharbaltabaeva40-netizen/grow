@@ -1,21 +1,56 @@
-// Sign-in and the exchange with Supabase. The page works without it; app.js supplies `host`.
+// Keeps devices in step. There is no account: one random code, made on the first device and passed on as a link or
+// QR code, both finds the data and encrypts it. The database only ever sees unreadable text. app.js supplies `host`.
 const startSync = (host) => {
-  const STAMPS = "growSync", el = (id) => document.getElementById(id);
-  const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js";
-  const LIB_HASH = "sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ";
-  let client = null, user = null, running = false, again = false, timer;
+  const STAMPS = "growSync", CODE = "growSyncCode", el = (id) => document.getElementById(id);
+  const ready = !!(GROW_CONFIG.url && GROW_CONFIG.key && globalThis.crypto?.subtle && globalThis.CompressionStream);
+  let space = null, key = null, seen = { rev: 0, entries: {} }, running = false, again = false, timer;
 
   const readStamps = () => { try { return JSON.parse(localStorage.getItem(STAMPS)); } catch { return null; } };
   const writeStamps = (user, entries) => localStorage.setItem(STAMPS, JSON.stringify({ user, entries }));
   const status = (text, bad = false) => { el("syncStatus").textContent = text; el("syncStatus").classList.toggle("bad", bad); };
+  const link = () => `${location.origin}${location.pathname}#join=${localStorage.getItem(CODE)}`;
 
-  // The whole site stays behind the password until this device has signed in once.
-  function lock(on) {
-    document.body.classList.toggle("locked", on);
-    el("signedIn").hidden = !user;
+  function show() {
+    el("syncOn").hidden = !space;
+    el("syncOff").hidden = !!space || !ready;
+    if (!space) { el("addDevice").hidden = true; el("qr").innerHTML = ""; }
   }
-  const lockText = (text, bad = false) => { el("lockStatus").textContent = text; el("lockStatus").classList.toggle("bad", bad); };
 
+  // ---------- Encryption ----------
+  const toText = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(s); };
+  const toBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  const pipe = (bytes, through) => new Response(new Blob([bytes]).stream().pipeThrough(through)).arrayBuffer();
+  async function seal(name, value) {
+    const iv = crypto.getRandomValues(new Uint8Array(12)), plain = new TextEncoder().encode(JSON.stringify(value));
+    const body = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode(name) }, key, await pipe(plain, new CompressionStream("gzip"))));
+    const all = new Uint8Array(12 + body.length);
+    all.set(iv); all.set(body, 12);
+    return toText(all);
+  }
+  async function unseal(name, text) {
+    const all = toBytes(text);
+    const body = await crypto.subtle.decrypt({ name: "AES-GCM", iv: all.subarray(0, 12), additionalData: new TextEncoder().encode(name) }, key, all.subarray(12));
+    return JSON.parse(new TextDecoder().decode(await pipe(body, new DecompressionStream("gzip"))));
+  }
+  async function open(code) {
+    const base = await crypto.subtle.importKey("raw", toBytes(code.replaceAll("-", "+").replaceAll("_", "/")), "HKDF", false, ["deriveBits", "deriveKey"]);
+    const part = (info) => ({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: new TextEncoder().encode(info) });
+    const id = new Uint8Array(await crypto.subtle.deriveBits(part("grow space"), base, 256));
+    key = await crypto.subtle.deriveKey(part("grow key"), base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    space = [...id].map((b) => b.toString(16).padStart(2, "0")).join("");
+    seen = { rev: 0, entries: {} };
+  }
+
+  async function call(name, args) {
+    const res = await fetch(`${GROW_CONFIG.url}/rest/v1/rpc/grow_${name}`, {
+      method: "POST", headers: { apikey: GROW_CONFIG.key, "Content-Type": "application/json" }, body: JSON.stringify({ p_space: space, ...args }),
+    });
+    const text = await res.text();
+    if (!res.ok) throw Object.assign(new Error(`${res.status} ${text.slice(0, 200)}`), { refused: text.includes('"42501"') });
+    return text ? JSON.parse(text) : null;
+  }
+
+  // ---------- Exchange ----------
   // Called on every save: notes what changed, then syncs shortly after.
   function changed(data) {
     const s = readStamps();
@@ -23,29 +58,36 @@ const startSync = (host) => {
     const entries = GrowSync.stamp(s.entries, data, Date.now());
     if (GrowSync.same(entries, s.entries)) return;
     try { writeStamps(s.user, entries); } catch { return; } // storage full: app.js reports it, and the next save catches up
-    if (user) { clearTimeout(timer); timer = setTimeout(run, 1500); }
+    if (space) { clearTimeout(timer); timer = setTimeout(run, 1500); }
+  }
+
+  // The first time on this device: what is here joins what is online.
+  function firstTime(remote) {
+    const here = structuredClone(host.getData()), online = GrowSync.unflatten(remote).dreams.map((d) => d.id);
+    const own = here.dreams.filter((d) => !online.includes(d.id));
+    if (online.length && own.length && !confirm(`This device has ${own.length} dream ${own.length === 1 ? "photo" : "photos"} of its own. Add them to the synced dream map?\n\nOK: keep both. Cancel: use only the synced dream map.`)) {
+      here.dreams = here.dreams.filter((d) => online.includes(d.id));
+    }
+    return GrowSync.firstLink(here, remote, host.starters);
   }
 
   async function exchange() {
     for (let attempt = 0; attempt < 5; attempt++) {
-      const id = user.id;
-      const { data: row, error } = await client.from("grow_data").select("rev, entries").maybeSingle();
-      if (error) throw error;
-      if (user?.id !== id) return;
-      const remote = row?.entries ?? {}, s = readStamps();
-      const mine = s?.user === id ? s.entries : GrowSync.firstLink(host.getData(), remote, host.starters);
-      const merged = GrowSync.merge(mine, remote);
+      const id = space, row = await call("get", { p_name: "data", p_rev: seen.rev });
+      const remote = !row ? {} : row.body === null ? seen.entries : await unseal("data", row.body);
+      if (space !== id) return;
+      seen = { rev: row?.rev ?? 0, entries: remote };
+      const s = readStamps();
+      const merged = GrowSync.merge(s?.user === id ? s.entries : firstTime(remote), remote);
       // No await between reading the stamps and here, so edits cannot slip in between.
       writeStamps(id, merged);
       host.setData(GrowSync.unflatten(merged));
       const keys = Object.keys(merged);
       if (row && keys.length === Object.keys(remote).length && keys.every((k) => GrowSync.same(merged[k], remote[k]))) return;
-      const table = client.from("grow_data");
-      const { data: written, error: failed } = row
-        ? await table.update({ entries: merged, rev: row.rev + 1 }).eq("user_id", id).eq("rev", row.rev).select("rev")
-        : await table.insert({ entries: merged }).select("rev");
-      if (failed && failed.code !== "23505") throw failed; // 23505: another device created the row first
-      if (written?.length) return;
+      if (await call("put", { p_name: "data", p_rev: seen.rev, p_body: await seal("data", merged) })) {
+        if (space === id) seen = { rev: seen.rev + 1, entries: merged };
+        return;
+      }
       // Another device wrote in between: read its version and merge again.
     }
     throw new Error("Too many conflicts");
@@ -54,88 +96,106 @@ const startSync = (host) => {
   // Photos never change after they are added, so each one is sent or fetched once.
   let photosDone = "";
   async function exchangePhotos() {
-    const entries = Object.entries(readStamps().entries).filter(([k]) => k.startsWith("x/"));
-    const live = entries.filter(([, e]) => e[1] !== null).map(([k]) => k.slice(2));
-    const gone = new Set(entries.filter(([, e]) => e[1] === null).map(([k]) => k.slice(2)));
-    const state = JSON.stringify([user.id, live, [...gone]]);
+    const id = space, entries = Object.entries(readStamps().entries).filter(([k]) => k.startsWith("x/"));
+    const live = entries.filter(([, e]) => e[1] !== null).map(([k]) => k), gone = new Set(entries.filter(([, e]) => e[1] === null).map(([k]) => k));
+    const state = JSON.stringify([id, live, [...gone]]);
     if (state === photosDone) return;
-    const table = () => client.from("grow_photos");
-    const check = ({ data, error }) => { if (error && error.code !== "23505") throw error; return data; };
-    const online = new Set(check(await table().select("id")).map((r) => r.id)), here = new Set(await GrowPhotos.ids());
+    const online = new Set(await call("names")), here = new Set(await GrowPhotos.ids());
     let complete = true;
-    for (const id of live) {
-      if (!online.has(id) && here.has(id)) check(await table().insert({ id, photo: await GrowPhotos.get(id) }));
-      else if (online.has(id) && !here.has(id)) {
-        const [row] = check(await table().select("photo").eq("id", id));
-        if (row) { await GrowPhotos.put(id, row.photo); host.photoArrived(); }
-      } else if (!online.has(id)) complete = false; // its own device has not sent it yet
+    for (const name of live) {
+      if (space !== id) return;
+      const photo = name.slice(2);
+      if (!online.has(name) && here.has(photo)) await call("put", { p_name: name, p_rev: 0, p_body: await seal(name, await GrowPhotos.get(photo)) });
+      else if (online.has(name) && !here.has(photo)) {
+        const row = await call("get", { p_name: name, p_rev: 0 });
+        if (row) { await GrowPhotos.put(photo, await unseal(name, row.body)); host.photoArrived(); }
+      } else if (!online.has(name)) complete = false; // its own device has not sent it yet
     }
-    const remove = [...online].filter((id) => gone.has(id));
-    if (remove.length) check(await table().delete().in("id", remove));
+    const remove = [...online].filter((name) => gone.has(name));
+    if (remove.length) await call("remove", { p_names: remove });
     if (complete) photosDone = state;
   }
 
   async function run() {
-    if (!user) return;
+    if (!space) return;
     if (running) { again = true; return; }
     running = true;
     try {
-      do { again = false; await exchange(); if (user) await exchangePhotos(); } while (again && user);
-      if (user) status(`Synced at ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`);
+      do { again = false; await exchange(); if (space) await exchangePhotos(); } while (again && space);
+      if (space) status(`Your devices are connected. Synced at ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.`);
     } catch (e) {
       console.warn("Sync failed", e);
-      status(navigator.onLine ? "Could not sync. Your changes are safe on this device and will be sent later." : "Offline. Changes will be sent when you are back online.", true);
+      status(!navigator.onLine ? "Offline. Changes will be sent when you are back online."
+        : e.refused ? "This link no longer opens your data. Stop syncing here, then connect again with a new link."
+        : "Could not sync. Your changes are safe on this device and will be sent later.", true);
     } finally { running = false; }
   }
 
-  const loadLibrary = () => new Promise((resolve, reject) => {
-    const s = Object.assign(document.createElement("script"), { src: LIB, integrity: LIB_HASH, crossOrigin: "anonymous", onload: resolve, onerror: reject });
-    document.head.append(s);
-  });
-
-  async function connect() {
-    const known = !!readStamps();
-    if (!GROW_CONFIG.url || !GROW_CONFIG.key) { lock(false); return status("Your data is only in this browser, on this device. Nobody else can see it, but clearing browser data deletes it, so download a backup now and then."); }
-    lock(!known);
-    try { await loadLibrary(); } catch {
-      status("Sync is unavailable right now. Your changes are saved on this device.", true);
-      lockText("No connection. Check the internet and reload the page.", true);
-      addEventListener("online", connect, { once: true });
-      return;
+  // ---------- Connecting ----------
+  const codeIn = (text) => text.match(/(?:#join=|^)([A-Za-z0-9_-]{43})$/)?.[1];
+  async function connect(code, first) {
+    status(first ? "Turning on…" : "Connecting…");
+    try {
+      await open(code);
+      await call(first ? "claim" : "names", {});
+    } catch (e) {
+      console.warn("Could not connect", e);
+      space = key = null;
+      show();
+      status(!e.refused ? "Could not connect. Check the internet and try again."
+        : first ? "Sync is already on for another device. Open the link or QR code shown there." : "This link does not open your data. Make a new one on your other device.", true);
+      return false;
     }
-    client = supabase.createClient(GROW_CONFIG.url, GROW_CONFIG.key);
-    el("signInBtn").disabled = false;
-    client.auth.onAuthStateChange((event, session) => {
-      const before = user?.id;
-      user = session?.user ?? null;
-      lock(!user);
-      if (user && user.id !== before) { status("Syncing…"); setTimeout(run); } // Supabase forbids its own calls inside this callback
-    });
+    localStorage.setItem(CODE, code);
+    localStorage.removeItem(STAMPS);
+    show();
+    await run();
+    return true;
+  }
+  async function join(text) {
+    const code = codeIn(text.trim());
+    if (!code) return status("That is not a Grow link. Copy the whole link from your other device.", true);
+    if (localStorage.getItem(CODE)) return status("This device is already connected.");
+    if (await connect(code, false)) { el("joinLink").value = ""; host.joined(); }
+  }
+  function joinFromAddress() {
+    if (!location.hash.startsWith("#join=")) return;
+    const text = location.hash;
+    history.replaceState(null, "", "#data"); // keeps the code out of the address bar and history
+    dispatchEvent(new HashChangeEvent("hashchange"));
+    if (ready) join(text); else status("Sync needs a newer browser. Update this one and open the link again.", true);
   }
 
-  el("signIn").onsubmit = async (e) => {
-    e.preventDefault();
-    const button = el("signInBtn");
-    button.disabled = true;
-    lockText("Checking…");
-    const { error } = await client.auth.signInWithPassword({ email: GROW_CONFIG.login, password: el("password").value });
-    button.disabled = false;
-    el("password").value = "";
-    lockText(!error ? "" : error.code === "invalid_credentials" ? "Wrong password." : `Could not open: ${error.message}`, !!error);
+  el("syncStart").onclick = async () => {
+    el("syncStart").disabled = true;
+    if (await connect(toText(crypto.getRandomValues(new Uint8Array(32))).replaceAll("+", "-").replaceAll("/", "_").replace("=", ""), true)) openDevice(true);
+    el("syncStart").disabled = false;
   };
+  function openDevice(on) {
+    el("addDevice").hidden = !on;
+    el("addDeviceBtn").textContent = on ? "Hide the code" : "Add a device";
+    el("qr").innerHTML = on ? growQr(link()) : "";
+  }
+  el("addDeviceBtn").onclick = () => openDevice(el("addDevice").hidden);
+  el("copyLink").onclick = async () => { await navigator.clipboard.writeText(link()); host.toast("Link copied"); };
+  el("joinForm").onsubmit = (e) => { e.preventDefault(); join(el("joinLink").value); };
   el("syncNow").onclick = () => { status("Syncing…"); run(); };
-  el("signOut").onclick = async () => {
-    const sent = await exchange().then(exchangePhotos).then(() => true, () => false);
-    if (!confirm(sent ? "Lock the site and remove your data from this device? It stays online and returns when you sign in."
-      : "Some changes could not be sent and will be lost. Lock the site and remove your data from this device anyway?")) return;
-    await client.auth.signOut({ scope: "local" });
-    await host.forget();
-    localStorage.removeItem(STAMPS);
-    location.reload();
+  el("syncStop").onclick = () => {
+    if (!confirm("Stop syncing on this device? Your data stays here and on your other devices. To connect again you need the link from another device.")) return;
+    localStorage.removeItem(CODE); localStorage.removeItem(STAMPS);
+    space = key = null; photosDone = "";
+    openDevice(false); show(); offStatus();
   };
+  const offStatus = () => status("Your data is only in this browser, on this device. Nobody else can see it, but clearing browser data deletes it, so download a backup now and then.");
+
+  addEventListener("hashchange", joinFromAddress);
   addEventListener("online", run);
   document.addEventListener("visibilitychange", run); // sends on leaving, fetches on return
-  setInterval(() => { if (!document.hidden) run(); }, 60000);
-  connect();
-  return { changed, linked: () => !!user };
+  setInterval(() => { if (!document.hidden) run(); }, 30000);
+
+  const saved = localStorage.getItem(CODE);
+  show();
+  if (saved && ready) { status("Syncing…"); open(saved).then(() => { show(); run(); }); } else offStatus();
+  setTimeout(joinFromAddress);
+  return { changed, linked: () => !!space };
 };

@@ -7,25 +7,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#1e7a48">
 </head>
 <body>
-<section id="lock">
-  <div id="lockPlant"></div>
-  <form id="signIn">
-    <h1>Grow</h1>
-    <p>This is a private space.</p>
-    <input type="text" autocomplete="username" value="Grow" hidden>
-    <label for="password">Password</label>
-    <input id="password" type="password" autocomplete="current-password" required>
-    <p id="lockStatus" role="status"></p>
-    <button id="signInBtn" disabled>Open</button>
-  </form>
-</section>
 <header>
   <a class="brand" href="#today">Grow</a>
   <nav aria-label="Sections">
@@ -221,10 +209,22 @@
     <div class="page narrow">
       <h1>Your data</h1>
       <p id="dataSummary"></p>
-      <h2>Where it is kept</h2>
+      <h2>Phone and computer</h2>
       <p id="syncStatus" role="status"></p>
-      <div id="signedIn" hidden>
-        <div class="row"><button id="syncNow">Sync now</button><button id="signOut" class="ghost">Lock this device</button></div>
+      <div id="syncOff" hidden>
+        <button id="syncStart">Connect my devices</button>
+        <form id="joinForm">
+          <label for="joinLink">Already connected another device? Paste its link</label>
+          <div class="row"><input id="joinLink" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="ghost">Connect</button></div>
+        </form>
+      </div>
+      <div id="syncOn" hidden>
+        <div class="row"><button id="addDeviceBtn">Add a device</button><button id="syncNow" class="ghost">Sync now</button><button id="syncStop" class="ghost">Stop syncing here</button></div>
+        <div id="addDevice" hidden>
+          <p>Scan this with your phone camera and open the link. Whoever has it can read your data, so do not send it to anyone.</p>
+          <div id="qr"></div>
+          <button id="copyLink" class="ghost">Copy link</button>
+        </div>
       </div>
       <h2>Back up</h2>
       <p>A backup file protects you if you delete something by mistake or clear this browser.</p>
@@ -239,12 +239,13 @@
   </section>
 </main>
 <div id="toast" role="status"></div>
-<script src="config.js?v=8"></script>
-<script src="logic.js?v=8"></script>
-<script src="merge.js?v=8"></script>
-<script src="photos.js?v=8"></script>
-<script src="sync.js?v=8"></script>
-<script src="plan.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="logic.js?v=9"></script>
+<script src="merge.js?v=9"></script>
+<script src="photos.js?v=9"></script>
+<script src="qr.js?v=9"></script>
+<script src="sync.js?v=9"></script>
+<script src="plan.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
