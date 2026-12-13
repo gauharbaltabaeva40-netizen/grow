@@ -8,6 +8,8 @@ const GrowSync = (() => {
 
   const PLAN = { v: "videos", r: "routine", n: "notes", i: "ideas", m: "meals", b: "shopping", f: "foodNotes" };
 
+  const KINDS = ["h", "s", "d", "w", "x", "g", ...Object.keys(PLAN)];
+
   function flatten(data) {
     const out = {}, ids = new Set(data.habits.map((h) => h.id));
     for (const { id, ...h } of data.habits) out[`h/${id}`] = h;
@@ -23,13 +25,18 @@ const GrowSync = (() => {
     }
     for (const [week, kg] of Object.entries(data.weights)) out[`w/${week}`] = kg;
     for (const { id, ...x } of data.dreams) out[`x/${id}`] = x;
+    for (const [week, r] of Object.entries(data.reviews)) {
+      r.goals.forEach((g, i) => { if (g.text || g.done) out[`g/${week}/goal/${i}`] = g; });
+      if (r.good) out[`g/${week}/good`] = r.good;
+      if (r.change) out[`g/${week}/change`] = r.change;
+    }
     for (const [kind, list] of Object.entries(PLAN)) for (const { id, ...x } of data[list]) out[`${kind}/${id}`] = x;
     return out;
   }
 
   // Returns plain data; pass it through Grow.clean before use. Ids start with their creation time, so they sort by age.
   function unflatten(entries) {
-    const raw = { version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [] };
+    const raw = { version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {} };
     for (const key of Object.keys(entries).sort()) {
       const v = entries[key][1];
       if (v === null) continue;
@@ -38,7 +45,10 @@ const GrowSync = (() => {
       else if (kind === "s") raw.sessions.push({ ...v, id });
       else if (kind === "w") raw.weights[id] = v;
       else if (kind === "x") raw.dreams.push({ ...v, id });
-      else if (Object.hasOwn(PLAN, kind)) raw[PLAN[kind]].push({ ...v, id });
+      else if (kind === "g" && field) {
+        const r = (raw.reviews[id] ??= { goals: [] });
+        if (field === "goal") r.goals[sub] = v; else r[field] = v;
+      } else if (Object.hasOwn(PLAN, kind)) raw[PLAN[kind]].push({ ...v, id });
       else if (kind === "d" && field) {
         const d = (raw.days[id] ??= { tasks: [], habits: {}, blocks: {} });
         if (field === "task") d.tasks[sub] = v;
@@ -54,6 +64,7 @@ const GrowSync = (() => {
   function stamp(entries, data, now) {
     const out = { ...entries }, flat = flatten(data);
     for (const key of new Set([...Object.keys(entries), ...Object.keys(flat)])) {
+      if (!KINDS.includes(key[0])) continue; // written by a newer version of the site: leave it alone
       const old = entries[key], value = flat[key] ?? null;
       if (old ? !same(old[1], value) : value !== null) out[key] = [Math.max(now, (old?.[0] ?? 0) + 1), value];
     }

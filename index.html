@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -46,6 +46,9 @@
       <div>
         <h2>Top three</h2>
         <div id="tasks"></div>
+        <h2 class="later">Goals this week</h2>
+        <div id="todayGoals"></div>
+        <a id="toWeek" href="#week"></a>
       </div>
       <div>
         <h2>Check-in</h2>
@@ -70,6 +73,38 @@
         <h2>New people by week</h2>
         <p id="peopleText"></p>
         <div id="peopleChart"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-week" hidden>
+    <div class="page">
+      <div class="daynav">
+        <button id="weekPrev" class="round" aria-label="Previous week">‹</button>
+        <span id="weekLabel"></span>
+        <button id="weekNext" class="round" aria-label="Next week">›</button>
+        <button id="weekBack" class="plain">Back to this week</button>
+      </div>
+      <h1 id="weekTitle"></h1>
+    </div>
+    <div class="cols weekcols">
+      <div>
+        <h2>Goals</h2>
+        <div id="weekGoals"></div>
+        <h2 class="later">In numbers</h2>
+        <table id="weekFacts"></table>
+        <p id="weekBest"></p>
+      </div>
+      <div>
+        <h2>Habits</h2>
+        <ul id="weekHabits"></ul>
+        <h2 class="later">Looking back</h2>
+        <label for="weekGood">What went well?</label>
+        <textarea id="weekGood" rows="3" maxlength="5000"></textarea>
+        <label for="weekChange">What will you do differently?</label>
+        <textarea id="weekChange" rows="3" maxlength="5000"></textarea>
+        <h2 class="later" id="nextTitle"></h2>
+        <div id="nextGoals"></div>
       </div>
     </div>
   </section>
@@ -239,13 +274,14 @@
   </section>
 </main>
 <div id="toast" role="status"></div>
-<script src="config.js?v=9"></script>
-<script src="logic.js?v=9"></script>
-<script src="merge.js?v=9"></script>
-<script src="photos.js?v=9"></script>
-<script src="qr.js?v=9"></script>
-<script src="sync.js?v=9"></script>
-<script src="plan.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="logic.js?v=10"></script>
+<script src="merge.js?v=10"></script>
+<script src="photos.js?v=10"></script>
+<script src="qr.js?v=10"></script>
+<script src="sync.js?v=10"></script>
+<script src="plan.js?v=10"></script>
+<script src="week.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

@@ -64,6 +64,8 @@ function setHabit(id, key, on) {
 
 const plan = startPlan({ $, esc, plural, fmtDay, getData: () => data, setData: (next) => { data = next; }, dayData, save: () => save(), render: () => render(), toast });
 
+const week = startWeek({ $, esc, plural, fmtDay, getData: () => data, save: () => save() });
+
 // ---------- Today ----------
 function plantSvg(total, done) {
   const n = Math.max(total, 1), shown = Math.min(n, 12), lit = Math.round((done / n) * shown);
@@ -117,6 +119,7 @@ function renderToday() {
   $("people").value = d?.people ?? "";
   $("note").value = d?.note ?? "";
   plan.renderDay(day, today);
+  week.renderGoals(day, today);
   renderWeekly();
 }
 
@@ -444,7 +447,7 @@ $("addHabit").onsubmit = (e) => {
 // Text fields save while typing and do not redraw, so focus and clicks are never lost.
 $("view-today").addEventListener("input", (e) => {
   const t = e.target;
-  if (t.dataset.habit || t.dataset.block || t.id === "weight") return;
+  if (t.dataset.habit || t.dataset.block || t.dataset.goal || t.id === "weight") return;
   const d = dayData(day);
   if (t.dataset.task) d.tasks[t.dataset.task][t.type === "checkbox" ? "done" : "text"] = t.type === "checkbox" ? t.checked : t.value;
   else if (t.name === "dayMood") d.mood = Number(t.value);
@@ -497,12 +500,12 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- Pages ----------
-const VIEWS = { today: renderToday, plan: () => plan.renderPlan(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
+const VIEWS = { today: renderToday, week: () => week.render(today), plan: () => plan.renderPlan(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
 const viewName = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.hash.slice(1) : "today");
 function render() {
   const name = viewName(), focused = document.activeElement?.id;
   for (const v of Object.keys(VIEWS)) $(`view-${v}`).hidden = v !== name;
-  document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${name === "week" ? "today" : name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   VIEWS[name]();
   if (focused && document.activeElement?.id !== focused) $(focused)?.focus({ preventScroll: true });
 }

@@ -166,3 +166,10 @@ button.menuday{display:grid;grid-template-columns:104px repeat(3,minmax(0,1fr));
 .daynav #dayPick{width:auto;min-height:44px}
 .loadbtn{width:max-content}
 #qr svg{display:block;width:min(280px,100%);border-radius:12px;margin:16px 0}#syncStatus.bad{color:var(--bad);font-weight:600}#joinLink{flex:1;min-width:0}
+h2.later{margin-top:36px}.goal:has(:checked) span{text-decoration:line-through;color:var(--soft)}#todayGoals{display:grid;gap:8px}.goal{border:1px solid var(--line)}
+#toWeek{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:600;text-underline-offset:3px}
+#view-week .page{padding-bottom:0}.weekcols{padding-top:32px}#weekTitle{margin-bottom:0}
+#weekFacts{width:100%;border-collapse:collapse;margin-bottom:16px}#weekFacts :is(td,th){padding:10px 0;text-align:right;font-weight:400;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#weekFacts thead th{font-size:14px;color:var(--soft)}#weekFacts th[scope=row]{text-align:left}#weekFacts td:nth-child(2){font-weight:600}#weekFacts td:nth-child(3),#weekFacts .none{color:var(--soft);font-weight:400}
+#weekHabits{list-style:none;margin:0;padding:0}#weekHabits li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ticks{display:flex;gap:4px}.ticks i{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;border:1px solid var(--soft);font-style:normal;font-size:14px;color:var(--soft)}.ticks .on{background:var(--leaf);border-color:var(--leaf);color:var(--onleaf);font-weight:600}.ticks .later{border-color:var(--line)}

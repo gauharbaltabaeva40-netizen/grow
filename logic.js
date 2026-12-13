@@ -45,7 +45,7 @@ const Grow = (() => {
     };
   }
 
-  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [] });
+  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {} });
 
   const isTime = (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   function cleanSlot(s) { // when a video is filmed or edited; without a start it means "during that day"
@@ -89,6 +89,10 @@ const Grow = (() => {
     }
     for (const [key, kg] of Object.entries(raw.weights || {})) {
       if (isDay(key) && weekStart(key) === key && num(kg, 20, 400) !== null) out.weights[key] = kg; // one per week, under its Monday
+    }
+    for (const [key, r] of Object.entries(raw.reviews || {})) { // goals and thoughts for a week, under its Monday
+      if (!isDay(key) || weekStart(key) !== key || !r) continue;
+      out.reviews[key] = { goals: [0, 1, 2].map((i) => ({ text: str(r.goals?.[i]?.text, 200), done: r.goals?.[i]?.done === true })), good: str(r.good, 5000), change: str(r.change, 5000) };
     }
     for (const d of Array.isArray(raw.dreams) ? raw.dreams : []) {
       if (!d || typeof d !== "object") continue;
@@ -164,6 +168,27 @@ const Grow = (() => {
     });
   }
 
+  // One week in numbers; null means nothing was filled in. Days still to come are left out.
+  function weekSummary(data, week, today) {
+    const keys = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(week, d)), past = keys.filter((k) => k <= today);
+    const average = (field) => {
+      const list = past.map((k) => data.days[k]?.[field]).filter((v) => typeof v === "number");
+      return list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10) / 10 : null;
+    };
+    const total = (list) => (list.length ? list.reduce((a, b) => a + b, 0) : null);
+    const videos = data.videos.filter((v) => keys.includes(v.date)), goals = (data.reviews[week]?.goals ?? []).filter((g) => g.text.trim());
+    let habitDone = 0, habitDue = 0;
+    for (const k of past) for (const h of data.habits) {
+      const done = isDone(data, h.id, k);
+      if (done || h.created <= k) habitDue++;
+      if (done) habitDone++;
+    }
+    return { videos, planned: videos.length, published: videos.filter((v) => v.status === 3).length, views: total(videos.map((v) => v.views).filter((n) => n !== null)),
+      habitDone, habitDue, goals: goals.length, reached: goals.filter((g) => g.done).length, sleep: average("sleep"), mood: average("mood"),
+      people: total(past.map((k) => data.days[k]?.people).filter((n) => Number.isInteger(n))),
+      minutes: total(data.sessions.filter((s) => keys.includes(s.date) && s.minutes).map((s) => s.minutes)), kg: data.weights[week] ?? null };
+  }
+
   const byTime = (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
 
   // Everything planned for one day, in order of time: video work for that date, then the weekly blocks.
@@ -223,6 +248,6 @@ const Grow = (() => {
     .sort(([a, i], [b, j]) => b.date.localeCompare(a.date) || j - i).map(([s]) => s);
 
   return { METHODS, MOODS, STATUS, STEP, KINDS, MEALS, byTime, agenda, menuOf, mealsFor, addPlan, dayKey, toDate, addDays, weekStart, isDay, newId, empty, clean, cleanSession,
-    fromOldTracker, isDone, streaks, dayShare, methodName, weeks, methodStats, verdict, newestFirst };
+    fromOldTracker, isDone, streaks, dayShare, methodName, weeks, weekSummary, methodStats, verdict, newestFirst };
 })();
 if (typeof module !== "undefined") module.exports = Grow;
