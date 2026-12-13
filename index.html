@@ -14,10 +14,22 @@
 <meta name="theme-color" content="#1e7a48">
 </head>
 <body>
+<section id="lock">
+  <div id="lockPlant"></div>
+  <form id="signIn">
+    <h1>Grow</h1>
+    <p>This is a private space.</p>
+    <input type="text" autocomplete="username" value="Grow" hidden>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <p id="lockStatus" role="status"></p>
+    <button id="signInBtn" disabled>Open</button>
+  </form>
+</section>
 <header>
   <a class="brand" href="#today">Grow</a>
   <nav aria-label="Sections">
-    <a href="#today">Today</a><a href="#habits">Habits</a><a href="#study">Study</a><a href="#data">Data</a>
+    <a href="#today">Today</a><a href="#habits">Habits</a><a href="#study">Study</a><a href="#dreams">Dreams</a><a href="#data">Data</a>
   </nav>
 </header>
 
@@ -46,10 +58,49 @@
         <fieldset><legend>Mood</legend><div id="mood" class="choices"></div></fieldset>
         <label for="sleep">Hours of sleep</label>
         <input id="sleep" type="number" min="0" max="24" step="0.5" inputmode="decimal" placeholder="7.5">
+        <label for="people">How many new people did you meet?</label>
+        <input id="people" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="0">
         <label for="note">Note</label>
         <textarea id="note" rows="3" maxlength="5000" placeholder="What is worth remembering about this day?"></textarea>
       </div>
     </div>
+    <div class="weekly" id="weekly">
+      <div>
+        <h2>Weekly weight</h2>
+        <label for="weight" id="weightLabel"></label>
+        <div class="row"><input id="weight" type="number" min="20" max="400" step="0.1" inputmode="decimal" placeholder="kg"></div>
+        <p id="weightText" role="status"></p>
+        <div id="weightChart"></div>
+      </div>
+      <div>
+        <h2>New people by week</h2>
+        <p id="peopleText"></p>
+        <div id="peopleChart"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-dreams" hidden>
+    <div class="page">
+      <div class="dreamhead">
+        <div><h1>Dream map</h1><p id="dreamText"></p></div>
+        <label class="filebtn">Add photos<input id="dreamFiles" type="file" accept="image/*" multiple></label>
+      </div>
+      <div id="dreams"></div>
+    </div>
+    <dialog id="dream" aria-labelledby="dreamTitleLabel">
+      <img id="dreamPhoto" alt="">
+      <div>
+        <label id="dreamTitleLabel" for="dreamTitle">Dream</label>
+        <input id="dreamTitle" data-dream="title" maxlength="80" autocomplete="off" placeholder="Name this dream">
+        <label for="dreamStep">Next small step</label>
+        <textarea id="dreamStep" data-dream="step" rows="2" maxlength="300" placeholder="What can you do this month?"></textarea>
+        <label for="dreamYear">By year</label>
+        <input id="dreamYear" data-dream="year" type="number" min="2000" max="2200" inputmode="numeric">
+        <label class="check"><input id="dreamDone" data-dream="done" type="checkbox"><span>Reached</span></label>
+        <div class="row"><button id="dreamClose">Done</button><button id="dreamDelete" class="danger">Delete</button></div>
+      </div>
+    </dialog>
   </section>
 
   <section id="view-habits" hidden>
@@ -124,24 +175,16 @@
     <div class="page narrow">
       <h1>Your data</h1>
       <p id="dataSummary"></p>
-      <h2>Sync</h2>
+      <h2>Where it is kept</h2>
       <p id="syncStatus" role="status"></p>
-      <form id="signIn" hidden>
-        <label for="email">Email</label>
-        <input id="email" type="email" autocomplete="username" required>
-        <label for="password">Password</label>
-        <input id="password" type="password" autocomplete="current-password" required>
-        <div class="row"><button id="signInBtn">Sign in</button></div>
-      </form>
       <div id="signedIn" hidden>
-        <p id="signedAs"></p>
-        <div class="row"><button id="syncNow">Sync now</button><button id="signOut" class="ghost">Sign out</button></div>
+        <div class="row"><button id="syncNow">Sync now</button><button id="signOut" class="ghost">Lock this device</button></div>
       </div>
       <h2>Back up</h2>
       <p>A backup file protects you if you delete something by mistake or clear this browser.</p>
       <button id="exportBtn">Download backup</button>
       <h2>Restore</h2>
-      <p>A backup replaces what is here. A file exported from the old study tracker is added to your sessions.</p>
+      <p>A backup replaces what is here. A dream map file or an old study tracker file is added to what you have.</p>
       <label for="importFile">Choose a .json file</label>
       <input id="importFile" type="file" accept=".json,application/json">
       <h2>Start over</h2>
@@ -153,6 +196,7 @@
 <script src="config.js"></script>
 <script src="logic.js"></script>
 <script src="merge.js"></script>
+<script src="photos.js"></script>
 <script src="sync.js"></script>
 <script src="app.js"></script>
 </body>

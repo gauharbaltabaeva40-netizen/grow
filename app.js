@@ -54,7 +54,7 @@ let editing = null;   // id of the session being edited
 save();
 
 function dayData(key) {
-  return (data.days[key] ??= { mood: null, sleep: null, note: "", habits: {}, tasks: [0, 1, 2].map(() => ({ text: "", done: false })) });
+  return (data.days[key] ??= { mood: null, sleep: null, people: null, note: "", habits: {}, tasks: [0, 1, 2].map(() => ({ text: "", done: false })) });
 }
 function setHabit(id, key, on) {
   const d = dayData(key);
@@ -111,8 +111,102 @@ function renderToday() {
   $("mood").innerHTML = Grow.MOODS.map((m, i) =>
     `<label><input type="radio" name="dayMood" id="mood-${i}" value="${i + 1}" ${d?.mood === i + 1 ? "checked" : ""}><span>${m}</span></label>`).join("");
   $("sleep").value = d?.sleep ?? "";
+  $("people").value = d?.people ?? "";
   $("note").value = d?.note ?? "";
+  renderWeekly();
 }
+
+// ---------- Weekly weight and people ----------
+const shortDay = (key) => fmtDay(key, { day: "numeric", month: "short" });
+function renderWeekly(keepInput) {
+  const week = Grow.weekStart(day), list = Grow.weeks(data, day, 12), kg = data.weights[week];
+  $("weightLabel").textContent = `Weight in kg, week of ${shortDay(week)}`;
+  if (!keepInput) $("weight").value = kg ?? "";
+  const before = Object.keys(data.weights).filter((k) => k < week).sort().at(-1);
+  const diff = kg !== undefined && before ? Math.round((kg - data.weights[before]) * 10) / 10 : null;
+  $("weightText").textContent = kg === undefined ? (week === Grow.weekStart(today) ? "Not measured this week yet." : "Not measured that week.")
+    : diff === null ? "First measurement saved. Next one in a week." : diff === 0 ? `Same as in the week of ${shortDay(before)}.`
+    : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} kg since the week of ${shortDay(before)}.`;
+
+  const width = Math.max($("weightChart").clientWidth, 280), right = width - 24; // drawn at real size, so text stays readable
+  const points = list.map((w, i) => ({ ...w, x: 24 + (i * (right - 24)) / (list.length - 1) })).filter((w) => w.kg !== null);
+  if (points.length < 2) $("weightChart").innerHTML = "";
+  else {
+    const low = Math.min(...points.map((p) => p.kg)), high = Math.max(...points.map((p) => p.kg)), span = Math.max(high - low, 1);
+    const y = (v) => 110 - ((v - low) / span) * 70, last = points.at(-1);
+    const label = (p) => `<text x="${p.x}" y="${y(p.kg) - 14}" text-anchor="middle">${p.kg}</text>`;
+    $("weightChart").innerHTML = `<svg viewBox="0 0 ${width} 150" role="img" aria-label="Weight by week, from ${points[0].kg} to ${last.kg} kg">
+      <path class="base" d="M0 124H${width}"/><polyline points="${points.map((p) => `${p.x},${y(p.kg)}`).join(" ")}"/>
+      ${points.map((p) => `<g><title>Week of ${shortDay(p.week)}: ${p.kg} kg</title><circle class="hit" cx="${p.x}" cy="${y(p.kg)}" r="20"/><circle cx="${p.x}" cy="${y(p.kg)}" r="5"/></g>`).join("")}
+      ${label(points[0])}${label(last)}
+      <text x="${points[0].x}" y="144" text-anchor="${points[0].x < 30 ? "start" : "middle"}">${shortDay(points[0].week)}</text>
+      ${last.x - points[0].x > 80 ? `<text x="${last.x}" y="144" text-anchor="${last.x > right - 10 ? "end" : "middle"}">${shortDay(last.week)}</text>` : ""}</svg>`;
+  }
+
+  const met = list.slice(-8), most = Math.max(...met.map((w) => w.people ?? 0)), now = met.at(-1).people;
+  $("peopleText").textContent = now === null ? "Answer the question in the check-in to count this week." : `${now} new ${now === 1 ? "person" : "people"} ${week === Grow.weekStart(today) ? "this week" : "that week"}.`;
+  $("peopleChart").innerHTML = met.some((w) => w.people !== null) ? `<div class="columns">${met.map((w) =>
+    `<div title="Week of ${shortDay(w.week)}: ${w.people ?? "no answer"}"><span>${w.people ?? "–"}</span><b style="height:${most ? ((w.people ?? 0) / most) * 100 : 0}px"></b><small>${shortDay(w.week).replace(" ", "<br>")}</small></div>`).join("")}</div>` : "";
+}
+new ResizeObserver(() => { if (viewName() === "today") renderWeekly(true); }).observe($("weekly"));
+$("weight").addEventListener("input", (e) => {
+  const v = e.target.value === "" ? null : Number(e.target.value), week = Grow.weekStart(day);
+  if (v === null && !e.target.validity.badInput) delete data.weights[week];
+  else if (v >= 20 && v <= 400) data.weights[week] = Math.round(v * 10) / 10;
+  else { $("weightText").textContent = "Enter a weight from 20 to 400 kg."; return; }
+  save(); renderWeekly(true);
+});
+
+// ---------- Dream map ----------
+let openDream = null;
+async function showPhoto(img, id) {
+  const text = await GrowPhotos.get(id).catch(() => null);
+  if (text) img.src = text;
+}
+function renderDreams() {
+  const done = data.dreams.filter((d) => d.done).length;
+  $("dreamText").textContent = data.dreams.length ? `${plural(data.dreams.length, "dream")}, ${done} reached. Tap one to plan the next step.` : "Add photos of places, things and moments you are working towards.";
+  $("dreams").innerHTML = data.dreams.map((d) => `<button class="dream" data-open="${d.id}"><img data-photo="${d.id}" alt="">
+    <span><strong>${esc(d.title || "Name this dream")}</strong>${d.done ? "<small>Reached</small>" : d.year ? `<small>By ${d.year}</small>` : ""}</span></button>`).join("");
+  document.querySelectorAll("#dreams [data-photo]").forEach((img) => showPhoto(img, img.dataset.photo));
+}
+async function addDreams(list) { // [{ title, step, year, done, photo }]
+  const added = [];
+  for (const d of list) {
+    const [dream] = Grow.clean({ dreams: [{ ...d, id: Grow.newId() }] }).dreams;
+    try { await GrowPhotos.put(dream.id, d.photo); added.push(dream); } catch (e) { console.warn("Photo not added", e); }
+  }
+  data.dreams.push(...added);
+  save(); render();
+  const failed = list.length - added.length;
+  toast(`${plural(added.length, "dream")} added${failed ? `, ${failed} could not be read` : ""}`);
+}
+$("dreamFiles").onchange = async (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  const list = [];
+  for (const f of files) list.push({ title: "", photo: await GrowPhotos.fromFile(f).catch(() => null) });
+  if (list.length) await addDreams(list);
+};
+$("dream").addEventListener("input", (e) => {
+  const d = data.dreams.find((x) => x.id === openDream), field = e.target.dataset.dream;
+  if (!d || !field) return;
+  if (field === "done") d.done = e.target.checked;
+  else if (field === "year") d.year = e.target.value >= 2000 && e.target.value <= 2200 ? Math.round(Number(e.target.value)) : null;
+  else d[field] = e.target.value;
+  save();
+});
+$("dream").addEventListener("close", () => { openDream = null; render(); });
+$("dreamClose").onclick = () => $("dream").close();
+$("dreamDelete").onclick = () => {
+  const i = data.dreams.findIndex((x) => x.id === openDream);
+  if (i >= 0) {
+    const [d] = data.dreams.splice(i, 1);
+    save(); toast("Dream deleted", () => data.dreams.splice(i, 0, d));
+  }
+  $("dream").close();
+  render();
+};
 
 // ---------- Habits ----------
 let yearHabit = "";
@@ -270,10 +364,12 @@ $("targets").addEventListener("change", (e) => { timer.target = Number(e.target.
 
 // ---------- Data ----------
 function renderData() {
-  $("dataSummary").textContent = `Stored now: ${plural(data.habits.length, "habit")}, ${plural(Object.keys(data.days).length, "day")} and ${plural(data.sessions.length, "study session")}.`;
+  $("dataSummary").textContent = `Stored now: ${plural(data.habits.length, "habit")}, ${plural(Object.keys(data.days).length, "day")}, ${plural(data.sessions.length, "study session")} and ${plural(data.dreams.length, "dream")}.`;
 }
-$("exportBtn").onclick = () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+$("exportBtn").onclick = async () => {
+  const dreams = [];
+  for (const d of data.dreams) dreams.push({ ...d, photo: await GrowPhotos.get(d.id).catch(() => null) });
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ ...data, dreams }, null, 2)], { type: "application/json" }));
   Object.assign(document.createElement("a"), { href: url, download: `grow-backup-${today}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
@@ -284,6 +380,11 @@ $("importFile").onchange = async (e) => {
   try { raw = JSON.parse(await file.text()); } catch { /* reported below */ }
   e.target.value = "";
   const before = data;
+  if (raw && raw.kind === "dreams" && Array.isArray(raw.dreams)) {
+    await addDreams(raw.dreams);
+    location.hash = "dreams";
+    return;
+  }
   if (Array.isArray(raw)) {
     const same = (s) => JSON.stringify({ ...s, id: "" }), have = new Set(data.sessions.map(same));
     const added = Grow.fromOldTracker(raw).filter((s) => !have.has(same(s)));
@@ -293,6 +394,9 @@ $("importFile").onchange = async (e) => {
   } else if (raw && raw.version === 1 && Array.isArray(raw.habits) && Array.isArray(raw.sessions)) {
     const next = Grow.clean(raw);
     if (!confirm(`Replace everything here with this backup (${plural(next.habits.length, "habit")}, ${plural(next.sessions.length, "session")})?`)) return;
+    for (const d of Array.isArray(raw.dreams) ? raw.dreams : []) {
+      if (d?.photo && next.dreams.some((x) => x.id === d.id)) await GrowPhotos.put(d.id, d.photo).catch((err) => console.warn("Photo not restored", err));
+    }
     data = next;
     if (!save()) { data = before; return; }
     toast("Backup restored", () => { data = before; });
@@ -300,8 +404,9 @@ $("importFile").onchange = async (e) => {
   stopEditing(); render();
 };
 $("resetBtn").onclick = () => {
-  if (!confirm(`Delete all habits, days and sessions${sync.linked() ? " on every synced device" : ""}? This cannot be undone.`)) return;
+  if (!confirm(`Delete all habits, days, sessions and dreams${sync.linked() ? " on every synced device" : ""}? This cannot be undone.`)) return;
   data = Grow.empty();
+  GrowPhotos.clear().catch((e) => console.warn(e));
   for (const k of [OLD_KEY, DRAFT_KEY, `${KEY}-damaged`, `${OLD_KEY}-damaged`]) localStorage.removeItem(k);
   save(); stopEditing(); render(); toast("All data deleted");
 };
@@ -322,13 +427,15 @@ $("addHabit").onsubmit = (e) => {
 // Text fields save while typing and do not redraw, so focus and clicks are never lost.
 $("view-today").addEventListener("input", (e) => {
   const t = e.target;
-  if (t.dataset.habit) return;
+  if (t.dataset.habit || t.id === "weight") return;
   const d = dayData(day);
   if (t.dataset.task) d.tasks[t.dataset.task][t.type === "checkbox" ? "done" : "text"] = t.type === "checkbox" ? t.checked : t.value;
   else if (t.name === "dayMood") d.mood = Number(t.value);
   else if (t.id === "sleep") d.sleep = t.value !== "" && t.value >= 0 && t.value <= 24 ? Number(t.value) : null;
+  else if (t.id === "people") d.people = /^\d{1,3}$/.test(t.value) ? Number(t.value) : null;
   else if (t.id === "note") d.note = t.value;
   save();
+  if (t.id === "people") renderWeekly(true);
 });
 document.addEventListener("change", (e) => {
   const { habit, day: key, rename } = e.target.dataset;
@@ -345,6 +452,13 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.id === "moreSessions") { shownSessions += 20; render(); }
+  if (b.dataset.open) {
+    const d = data.dreams.find((x) => x.id === b.dataset.open);
+    openDream = d.id;
+    $("dreamTitle").value = d.title; $("dreamStep").value = d.step; $("dreamYear").value = d.year ?? ""; $("dreamDone").checked = d.done;
+    $("dreamPhoto").removeAttribute("src"); showPhoto($("dreamPhoto"), d.id);
+    $("dream").showModal();
+  }
   if (b.dataset.delhabit) {
     const i = data.habits.findIndex((h) => h.id === b.dataset.delhabit), [h] = data.habits.splice(i, 1);
     const ticks = Object.keys(data.days).filter((k) => Grow.isDone(data, h.id, k));
@@ -365,7 +479,7 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- Pages ----------
-const VIEWS = { today: renderToday, habits: renderHabits, study: renderStudy, data: renderData };
+const VIEWS = { today: renderToday, habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
 const viewName = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.hash.slice(1) : "today");
 function render() {
   const name = viewName(), focused = document.activeElement?.id;
@@ -392,12 +506,22 @@ stopEditing();
 tick();
 render();
 
+// Photos whose dream is gone (its undo has long expired).
+GrowPhotos.ids().then((ids) => ids.filter((id) => !data.dreams.some((d) => d.id === id)).forEach(GrowPhotos.remove)).catch((e) => console.warn(e));
+navigator.storage?.persist?.(); // asks the browser not to clear saved data when space runs low
+$("lockPlant").innerHTML = plantSvg(4, 4);
+
 // ---------- Sync ----------
 const isTyping = () => document.activeElement?.matches("main textarea, main input:not([type=checkbox], [type=radio])");
 let redrawLater = false;
 document.addEventListener("focusout", () => setTimeout(() => { if (redrawLater && !isTyping()) { redrawLater = false; render(); } }, 300));
 sync = startSync({
   starters: STARTERS,
+  photoArrived: () => { if (viewName() === "dreams") renderDreams(); },
+  async forget() {
+    for (const k of [KEY, OLD_KEY, DRAFT_KEY, TIMER_KEY, `${KEY}-damaged`, `${OLD_KEY}-damaged`]) localStorage.removeItem(k);
+    await GrowPhotos.clear();
+  },
   getData: () => data,
   setData(raw) {
     const next = Grow.clean(raw);

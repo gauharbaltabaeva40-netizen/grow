@@ -40,7 +40,7 @@ const Grow = (() => {
     };
   }
 
-  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [] });
+  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [] });
 
   // Accepts anything (saved data, a backup file) and returns well-formed data.
   function clean(raw) {
@@ -55,10 +55,18 @@ const Grow = (() => {
       if (!isDay(key) || !d) continue;
       const tasks = Array.isArray(d.tasks) ? d.tasks : [];
       out.days[key] = {
-        mood: num(d.mood, 1, 5), sleep: num(d.sleep, 0, 24), note: str(d.note, 5000),
+        mood: num(d.mood, 1, 5), sleep: num(d.sleep, 0, 24), people: Number.isInteger(d.people) ? num(d.people, 0, 999) : null, note: str(d.note, 5000),
         tasks: [0, 1, 2].map((i) => ({ text: str(tasks[i]?.text, 200), done: tasks[i]?.done === true })),
         habits: Object.fromEntries(Object.entries(d.habits || {}).filter(([id, v]) => v === true && ids.has(id))),
       };
+    }
+    for (const [key, kg] of Object.entries(raw.weights || {})) {
+      if (isDay(key) && weekStart(key) === key && num(kg, 20, 400) !== null) out.weights[key] = kg; // one per week, under its Monday
+    }
+    for (const d of Array.isArray(raw.dreams) ? raw.dreams : []) {
+      if (!d || typeof d !== "object") continue;
+      out.dreams.push({ id: safeId(d.id), title: str(d.title, 80), step: str(d.step, 300),
+        year: Number.isInteger(d.year) ? num(d.year, 2000, 2200) : null, done: d.done === true });
     }
     out.sessions = (Array.isArray(raw.sessions) ? raw.sessions : []).map(cleanSession).filter(Boolean);
     return out;
@@ -117,11 +125,21 @@ const Grow = (() => {
     return `${ready[0].name} works best for you so far.`;
   }
 
+  // The last n weeks, oldest first: [{ week, kg, people }]; people is null when no day was answered.
+  function weeks(data, today, n) {
+    const first = addDays(weekStart(today), -7 * (n - 1));
+    return Array.from({ length: n }, (_, i) => {
+      const week = addDays(first, 7 * i);
+      const answers = [0, 1, 2, 3, 4, 5, 6].map((d) => data.days[addDays(week, d)]?.people).filter((p) => Number.isInteger(p));
+      return { week, kg: data.weights[week] ?? null, people: answers.length ? answers.reduce((a, b) => a + b, 0) : null };
+    });
+  }
+
   // Newest first; the later entry wins within a day.
   const newestFirst = (sessions) => sessions.map((s, i) => [s, i])
     .sort(([a, i], [b, j]) => b.date.localeCompare(a.date) || j - i).map(([s]) => s);
 
   return { METHODS, MOODS, dayKey, toDate, addDays, weekStart, isDay, newId, empty, clean, cleanSession,
-    fromOldTracker, isDone, streaks, dayShare, methodName, methodStats, verdict, newestFirst };
+    fromOldTracker, isDone, streaks, dayShare, methodName, weeks, methodStats, verdict, newestFirst };
 })();
 if (typeof module !== "undefined") module.exports = Grow;

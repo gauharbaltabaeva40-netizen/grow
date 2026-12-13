@@ -13,22 +13,27 @@ const GrowSync = (() => {
     for (const [key, d] of Object.entries(data.days)) {
       if (d.mood !== null) out[`d/${key}/mood`] = d.mood;
       if (d.sleep !== null) out[`d/${key}/sleep`] = d.sleep;
+      if (d.people !== null) out[`d/${key}/people`] = d.people;
       if (d.note) out[`d/${key}/note`] = d.note;
       d.tasks.forEach((t, i) => { if (t.text || t.done) out[`d/${key}/task/${i}`] = t; });
       for (const id of Object.keys(d.habits)) if (ids.has(id)) out[`d/${key}/habit/${id}`] = true;
     }
+    for (const [week, kg] of Object.entries(data.weights)) out[`w/${week}`] = kg;
+    for (const { id, ...x } of data.dreams) out[`x/${id}`] = x;
     return out;
   }
 
   // Returns plain data; pass it through Grow.clean before use. Ids start with their creation time, so they sort by age.
   function unflatten(entries) {
-    const raw = { version: 1, habits: [], days: {}, sessions: [] };
+    const raw = { version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [] };
     for (const key of Object.keys(entries).sort()) {
       const v = entries[key][1];
       if (v === null) continue;
       const [kind, id, field, sub] = key.split("/");
       if (kind === "h") raw.habits.push({ ...v, id });
       else if (kind === "s") raw.sessions.push({ ...v, id });
+      else if (kind === "w") raw.weights[id] = v;
+      else if (kind === "x") raw.dreams.push({ ...v, id });
       else if (kind === "d" && field) {
         const d = (raw.days[id] ??= { tasks: [], habits: {} });
         if (field === "task") d.tasks[sub] = v;
@@ -49,7 +54,7 @@ const GrowSync = (() => {
     return out;
   }
 
-  const validEntry = ([key, e]) => /^[hsd]\/./.test(key) && Array.isArray(e) && Number.isFinite(e[0]);
+  const validEntry = ([key, e]) => /^[a-z]\/./.test(key) && Array.isArray(e) && Number.isFinite(e[0]);
   function merge(a, b) {
     const out = Object.fromEntries(Object.entries(a).filter(validEntry));
     for (const [key, e] of Object.entries(b).filter(validEntry)) {
