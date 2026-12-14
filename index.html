@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -58,12 +58,7 @@
         <h2>Goals this week</h2>
         <div id="todayGoals"></div>
         <a id="toWeek" class="more" href="#week"></a>
-        <div id="courseToday">
-          <h2 class="later">English</h2>
-          <p id="courseText"></p>
-          <div id="courseWeek"></div>
-          <a class="more" href="#english">Whole plan</a>
-        </div>
+        <div id="coursesToday"></div>
         <h2 class="later">Surahs</h2>
         <p id="surahText"></p>
         <div id="surahList"></div>
@@ -129,15 +124,8 @@
     </div>
   </section>
 
-  <section id="view-english" hidden>
-    <div class="page">
-      <a class="more" href="#today">Back to Today</a>
-      <div class="dreamhead"><div><h1>English plan</h1><p id="courseAllText"></p></div><button id="courseAdd" class="ghost">Add step</button></div>
-      <progress id="courseBar" aria-label="Steps done"></progress>
-      <div id="courseLate"><p id="courseLateText"></p><button id="courseMove" class="ghost">Move the plan to start from this week</button></div>
-      <div id="courseList"></div>
-    </div>
-  </section>
+  <section id="view-english" hidden></section>
+  <section id="view-russian" hidden></section>
 
   <section id="view-surahs" hidden>
     <div class="page">
@@ -315,16 +303,16 @@
   </section>
 </main>
 <div id="toast" role="status"></div>
-<script src="config.js?v=12"></script>
-<script src="logic.js?v=12"></script>
-<script src="merge.js?v=12"></script>
-<script src="photos.js?v=12"></script>
-<script src="qr.js?v=12"></script>
-<script src="sync.js?v=12"></script>
-<script src="plan.js?v=12"></script>
-<script src="week.js?v=12"></script>
-<script src="tasks.js?v=12"></script>
-<script src="course.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="config.js?v=13"></script>
+<script src="logic.js?v=13"></script>
+<script src="merge.js?v=13"></script>
+<script src="photos.js?v=13"></script>
+<script src="qr.js?v=13"></script>
+<script src="sync.js?v=13"></script>
+<script src="plan.js?v=13"></script>
+<script src="week.js?v=13"></script>
+<script src="tasks.js?v=13"></script>
+<script src="course.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

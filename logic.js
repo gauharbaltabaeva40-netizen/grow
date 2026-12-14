@@ -51,7 +51,7 @@ const Grow = (() => {
     };
   }
 
-  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {}, todos: [], surahs: {}, course: [] });
+  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {}, todos: [], surahs: {}, course: [], russian: [] });
 
   const isTime = (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   function cleanSlot(s) { // when a video is filmed or edited; without a start it means "during that day"
@@ -77,7 +77,7 @@ const Grow = (() => {
   const cleanLink = (v) => { const s = str(v, 500).trim(); return /^https?:\/\/[^\s"<>]+$/i.test(s) ? s : ""; };
   const cleanStep = (x) => x && str(x.title, 200).trim() && isDay(x.week) && { id: safeId(x.id), title: str(x.title, 200).trim(), kind: oneOf(x.kind, Object.keys(STEPS)) ?? "lesson",
     week: weekStart(x.week), link: cleanLink(x.link), done: isDay(x.done) ? x.done : null };
-  const PLAN_LISTS = { videos: cleanVideo, routine: cleanBlock, notes: cleanNote, ideas: cleanIdea, meals: cleanMeal, shopping: cleanItem, foodNotes: cleanNote, todos: cleanTodo, course: cleanStep };
+  const PLAN_LISTS = { videos: cleanVideo, routine: cleanBlock, notes: cleanNote, ideas: cleanIdea, meals: cleanMeal, shopping: cleanItem, foodNotes: cleanNote, todos: cleanTodo, course: cleanStep, russian: cleanStep };
 
   // Accepts anything (saved data, a backup file) and returns well-formed data.
   function clean(raw) {
@@ -199,7 +199,7 @@ const Grow = (() => {
     return { videos, planned: videos.length, published: videos.filter((v) => v.status === 3).length, views: total(videos.map((v) => v.views).filter((n) => n !== null)),
       habitDone, habitDue, goals: goals.length, reached: goals.filter((g) => g.done).length, sleep: average("sleep"), mood: average("mood"),
       people: total(past.map((k) => data.days[k]?.people).filter((n) => Number.isInteger(n))),
-      steps: data.course.filter((x) => keys.includes(x.done)).length || null, tasks: data.todos.filter((t) => keys.includes(t.done)).length || null, surahs: surahWeek(data, week, today).learned.length || null,
+      english: data.course.filter((x) => keys.includes(x.done)).length || null, russian: data.russian.filter((x) => keys.includes(x.done)).length || null, tasks: data.todos.filter((t) => keys.includes(t.done)).length || null, surahs: surahWeek(data, week, today).learned.length || null,
       minutes: total(data.sessions.filter((s) => keys.includes(s.date) && s.minutes).map((s) => s.minutes)), kg: data.weights[week] ?? null };
   }
 
@@ -212,18 +212,18 @@ const Grow = (() => {
 
   const courseOrder = (course) => [...course].sort((a, b) => a.week.localeCompare(b.week) || a.id.localeCompare(b.id));
   // The steps of a day's week. The current week also holds what is left from earlier ones, oldest first.
-  function courseWeek(data, day, today) {
+  function courseWeek(course, day, today) {
     const week = weekStart(day), now = week === weekStart(today);
-    const left = now ? data.course.filter((x) => !x.done && x.week < week) : [];
-    const own = data.course.filter((x) => (x.done ? weekStart(x.done) === week : x.week === week));
+    const left = now ? course.filter((x) => !x.done && x.week < week) : [];
+    const own = course.filter((x) => (x.done ? weekStart(x.done) === week : x.week === week));
     return { list: courseOrder([...left, ...own]), late: left.length };
   }
   // After a break: every unfinished step moves later by the same number of weeks, so the oldest one lands in this week.
-  function moveCourse(data, today) {
-    const open = courseOrder(data.course).filter((x) => !x.done), week = weekStart(today);
-    if (!open.length || open[0].week >= week) return data;
+  function moveCourse(course, today) {
+    const open = courseOrder(course).filter((x) => !x.done), week = weekStart(today);
+    if (!open.length || open[0].week >= week) return course;
     const days = Math.round((Date.parse(week) - Date.parse(open[0].week)) / 864e5);
-    return { ...data, course: data.course.map((x) => (x.done ? x : { ...x, week: addDays(x.week, days) })) };
+    return course.map((x) => (x.done ? x : { ...x, week: addDays(x.week, days) }));
   }
 
   // Surahs learned in a day's week, the ones to learn next (from the short ones at the end) and last week's, to repeat.
@@ -263,12 +263,14 @@ const Grow = (() => {
   // Adds a plan file. Loading it again refreshes the texts and times but keeps status and results.
   function addPlan(data, pack) {
     const next = { ...data }, plan = clean(pack);
+    const keepStep = (x, old) => ({ ...x, week: old.week, done: old.done });
     const kept = {
       videos: (x, old) => ({ ...x, status: Math.max(x.status, old.status), views: old.views ?? x.views, followers: old.followers ?? x.followers, leads: old.leads ?? x.leads }),
       ideas: (x, old) => ({ ...x, used: old.used || x.used }),
       shopping: (x, old) => ({ ...x, bought: old.bought }),
       todos: (x, old) => old,
-      course: (x, old) => ({ ...x, week: old.week, done: old.done }),
+      course: keepStep,
+      russian: keepStep,
     };
     for (const list of Object.keys(PLAN_LISTS)) {
       const fresh = new Map(plan[list].map((x) => [x.id, x]));

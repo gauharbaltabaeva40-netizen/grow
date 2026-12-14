@@ -26,6 +26,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     course: { name: "step", fields: [["title", "Step", "area"], ["kind", "Kind", options(Grow.STEPS), "half"], ["week", "Any day of its week", "date", "half"], ["link", "Link (optional)", "url"]] },
     foodNotes: { name: "note", fields: [["title", "Title", "text"], ["text", "Note", "area"]] },
   };
+  FORMS.russian = FORMS.course;
   const REQUIRED = ["title", "week", "date", "time", "start"];
   let tab = "videos", foodTab = "meals", today = Grow.dayKey(), open = null; // open: { list, id, idea } of the item in the form
 
@@ -201,7 +202,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     if (b) openForm(b.dataset.edititem, b.dataset.id);
     const idea = e.target.closest("[data-planidea]");
     if (idea) openForm("videos", null, getData().ideas.find((x) => x.id === idea.dataset.planidea));
-    if (e.target.id === "courseAdd") openForm("course", null);
+    if (e.target.dataset.addstep) openForm(e.target.dataset.addstep, null);
     if (e.target.id === "clearBought") { for (const x of getData().shopping) x.bought = false; save(); render(); }
   });
 
@@ -210,7 +211,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     setData(next);
     if (!save()) return setData(before);
     tab = "videos"; foodTab = "meals";
-    toast(`Loaded: ${[[pack.videos ?? [], "video"], [pack.ideas ?? [], "idea"], [pack.meals ?? [], "menu day"], [pack.course ?? [], "course step"], [Object.keys(pack.days ?? {}), "past day"]].filter(([x]) => x.length).map(([x, word]) => plural(x.length, word)).join(", ")}`, () => setData(before));
+    toast(`Loaded: ${[[pack.videos ?? [], "video"], [pack.ideas ?? [], "idea"], [pack.meals ?? [], "menu day"], [[...(pack.course ?? []), ...(pack.russian ?? [])], "course step"], [Object.keys(pack.days ?? {}), "past day"]].filter(([x]) => x.length).map(([x, word]) => plural(x.length, word)).join(", ")}`, () => setData(before));
   }
   return { renderDay, renderPlan, renderFood, markNow, tick, load };
 };
