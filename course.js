@@ -7,8 +7,8 @@ const startCourses = ({ $, esc, plural, fmtDay, getData, setData, save, render, 
   const long = (key) => fmtDay(key, { day: "numeric", month: "long", year: "numeric" });
   const lastOpen = (list) => Grow.courseOrder(getData()[list]).filter((x) => !x.done).at(-1);
 
-  $("coursesToday").innerHTML = COURSES.map(([, page, name]) => `<div id="${page}Today"><h2 class="later">${name}</h2><p></p><div class="steps"></div>
-    <a class="more" href="#${page}" aria-label="Whole ${name} plan">Whole plan</a></div>`).join("");
+  $("coursesToday").innerHTML = COURSES.map(([, page, name]) => `<details class="panel ${page}" id="${page}Today"><summary><h2>${name}</h2><small></small></summary><div class="steps"></div>
+    <a class="more" href="#${page}" aria-label="Whole ${name} plan">Whole plan</a></details>`).join("");
   for (const [list, page, name] of COURSES) $(`view-${page}`).innerHTML = `<div class="page">
     <a class="more" href="#today">Back to Today</a>
     <div class="dreamhead"><div><h1>${name} plan</h1><p class="sum"></p></div><button class="ghost" data-addstep="${list}">Add step</button></div>
@@ -25,7 +25,7 @@ const startCourses = ({ $, esc, plural, fmtDay, getData, setData, save, render, 
     for (const [list, page] of COURSES) {
       const box = $(`${page}Today`), { list: steps, late } = Grow.courseWeek(getData()[list], day, today);
       box.hidden = !getData()[list].length;
-      box.querySelector("p").textContent = !steps.length ? "Nothing set for this week." : `${steps.filter((x) => x.done).length} of ${steps.length} done this week.${late > 2 ? ` ${late} are left from earlier weeks.` : ""}`;
+      box.querySelector("summary small").textContent = !steps.length ? "Nothing this week" : `${steps.filter((x) => x.done).length} of ${steps.length} this week${late > 2 ? `, ${late} from earlier` : ""}`;
       box.querySelector(".steps").innerHTML = steps.map((x) => row(x, list, "ct", Grow.weekStart(day))).join("");
     }
   }

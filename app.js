@@ -62,6 +62,7 @@ function setHabit(id, key, on) {
   save();
 }
 
+const joy = startJoy({ $ });
 const plan = startPlan({ $, esc, plural, fmtDay, getData: () => data, setData: (next) => { data = next; }, dayData, save: () => save(), render: () => render(), toast });
 
 const tasks = startTasks({ $, esc, plural, fmtDay, getData: () => data, save: () => save(), render: () => render() });
@@ -77,41 +78,64 @@ function plantSvg(total, done) {
     const y = base - 24 - ((base - top - 40) * i) / Math.max(shown - 1, 1);
     const x = 200 + 14 * Math.sin((base - y) / 45), side = i % 2 ? -1 : 1, on = i < lit;
     const size = on ? 1.15 - (0.4 * i) / shown : 0.34;
-    leaves += `<g transform="translate(${x} ${y}) scale(${side} 1)"><g class="leaf" style="transform:scale(${size})">
+    leaves += `<g transform="translate(${x} ${y}) scale(${side} 1)"><g class="leaf ${on ? "on" : ""}" style="transform:scale(${size})">
       <path d="M0 0C18-52 74-62 112-44C96-4 48 18 0 0Z" fill="var(${on ? "--leaf" : "--bud"})"/>
       ${on ? '<path d="M0 0C48 18 96-4 112-44C78-30 34-14 0 0Z" fill="var(--leaf2)"/>' : ""}</g></g>`;
   }
   let stem = "";
   for (let y = base; y >= top; y -= 5) stem += `${stem ? "L" : "M"}${200 + 14 * Math.sin((base - y) / 45)} ${y}`;
   const fx = 200 + 14 * Math.sin((base - top) / 45);
-  const petals = Array.from({ length: 8 }, (_, i) => `<ellipse cx="0" cy="-25" rx="11" ry="19" transform="rotate(${i * 45})" fill="var(--sun)"/>`).join("");
+  const petals = Array.from({ length: 8 }, (_, i) => `<g transform="rotate(${i * 45})"><ellipse class="bloom" cx="0" cy="-25" rx="12" ry="20" fill="var(--rose)"/></g>`).join("");
   const label = total ? `Plant with ${done} of ${plural(total, "leaf").replace("leafs", "leaves")} grown` : "Plant without leaves yet";
   return `<svg viewBox="40 10 320 390" role="img" aria-label="${label}">
     <path d="${stem}" fill="none" stroke="var(--leaf2)" stroke-width="8" stroke-linecap="round"/>${leaves}
-    <g transform="translate(${fx} ${top - 4})">${full ? `${petals}<circle r="13" fill="var(--pot2)"/>` : '<ellipse cy="-6" rx="9" ry="14" fill="var(--leaf)"/>'}</g>
+    <g transform="translate(${fx} ${top - 4})">${full ? `${petals}<circle r="13" fill="var(--butter)"/>` : '<ellipse cy="-6" rx="9" ry="14" fill="var(--rose)"/>'}</g>
     <path d="M138 318H262L248 400H152Z" fill="var(--pot)"/><path d="M222 318H262L248 400H214Z" fill="var(--pot2)"/>
     <rect x="128" y="296" width="144" height="28" rx="5" fill="var(--pot)"/><path d="M226 296H267a5 5 0 0 1 5 5V319a5 5 0 0 1-5 5H226Z" fill="var(--pot2)"/></svg>`;
 }
 
+// What the plant last showed, so only what is new grows and a full day blooms once.
+let grown = null;
+function renderFive() {
+  const five = Grow.dayFive(data, day), done = five.filter((x) => x.done).length, all = five.length > 0 && done === five.length;
+  $("todayTitle").textContent = !five.length ? "A free day" : all ? "In full bloom" : done ? `${five.length - done} to go` : day === today ? "What will you grow today?" : "Nothing done on this day";
+  $("five").innerHTML = five.map((x) => {
+    const attrs = { todo: `data-todo="${x.id}"`, habit: `data-habit="${x.id}" data-day="${day}"`, surah: `data-surah="${x.id}"`, step: `data-step="${x.id}" data-list="${x.list}"` }[x.kind];
+    const box = `<input type="checkbox" id="five-${x.kind}-${x.id}" ${attrs} aria-label="${esc(x.title)}, done" ${x.done ? "checked" : ""}>`, text = `<span><strong>${esc(x.title)}</strong><small>${x.about}</small></span>`;
+    return `<li class="${x.done ? "done" : ""}"><label>${box}${text}</label>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener" aria-label="Open ${esc(x.title)}">Open</a>` : ""}</li>`;
+  }).join("") || "<li><p>Nothing is planned. Add a task or a habit below.</p></li>";
+  $("plant").innerHTML = plantSvg(five.length, done);
+  if (grown?.day === day && done > grown.done && !joy.calm()) {
+    const leaves = document.querySelectorAll("#plant .leaf.on"), spring = { duration: 700, easing: "cubic-bezier(.16,1,.3,1)" };
+    [...leaves].slice(grown.done).forEach((leaf) => leaf.animate([{ transform: "scale(.34)" }, { transform: leaf.style.transform }], spring));
+    document.querySelectorAll("#plant .bloom").forEach((p, i) => p.animate([{ transform: "scale(0)" }, { transform: "none" }], { ...spring, delay: 250 + i * 60, fill: "backwards" }));
+  }
+  if (grown?.day === day && day === today && all && !grown.all) joy.bloom();
+  grown = { day, done, all };
+}
+// One line on every folded part of the page.
+function renderCounts() {
+  const d = data.days[day], goals = (data.reviews[Grow.weekStart(day)]?.goals ?? []).filter((g) => g.text.trim());
+  $("habitSum").textContent = `${data.habits.filter((h) => Grow.isDone(data, h.id, day)).length} of ${data.habits.length}`;
+  $("goalSum").textContent = goals.length ? `${goals.filter((g) => g.done).length} of ${goals.length} this week` : "None set";
+  $("checkSum").textContent = [d?.mood && Grow.MOODS[d.mood - 1], d?.sleep != null && `${d.sleep} h sleep`, d?.note && "note written"].filter(Boolean).join(", ") || "Not filled in";
+  const kg = data.weights[Grow.weekStart(day)];
+  $("weekSum").textContent = kg === undefined ? "Not measured this week" : `${kg} kg this week`;
+}
+
 function renderToday() {
-  const d = data.days[day], total = data.habits.length;
-  const done = data.habits.filter((h) => Grow.isDone(data, h.id, day)).length;
+  const d = data.days[day];
   $("dayLabel").textContent = fmtDay(day, { weekday: "long", day: "numeric", month: "long" });
   $("nextDay").disabled = day >= today;
   $("dayPick").max = today; $("dayPick").value = day;
   $("backToday").hidden = day === today;
-  $("todayTitle").textContent = !total ? "Plant your first habit"
-    : done === total ? "Everything done. In full bloom."
-    : done ? `${done} of ${plural(total, "habit")} done`
-    : day === today ? "What will you grow today?" : "Nothing ticked on this day";
   $("todayHabits").innerHTML = data.habits.map((h) => {
     const { current } = Grow.streaks(data, h.id, today);
     const box = `<input type="checkbox" id="t-${h.id}" data-habit="${h.id}" data-day="${day}" ${h.link ? `aria-label="${esc(h.name)}, done"` : ""} ${Grow.isDone(data, h.id, day) ? "checked" : ""}>`;
     const streak = current > 1 ? `<small>${current}-day streak</small>` : "";
     return h.link ? `<div class="check">${box}<a href="${esc(h.link)}" target="_blank" rel="noopener"><span>${esc(h.name)}</span>${streak}<b>Open</b></a></div>`
       : `<label class="check">${box}<span>${esc(h.name)}</span>${streak}</label>`;
-  }).join("") || '<p><a href="#habits">Add a habit</a> and it becomes a leaf here.</p>';
-  $("plant").innerHTML = plantSvg(total, done);
+  }).join("") || '<p><a href="#habits">Add a habit</a> and it shows up here.</p>';
   $("mood").innerHTML = Grow.MOODS.map((m, i) =>
     `<label><input type="radio" name="dayMood" id="mood-${i}" value="${i + 1}" ${d?.mood === i + 1 ? "checked" : ""}><span>${m}</span></label>`).join("");
   $("sleep").value = d?.sleep ?? "";
@@ -122,6 +146,8 @@ function renderToday() {
   tasks.renderToday(day, today);
   courses.renderToday(day, today);
   renderWeekly();
+  renderFive();
+  renderCounts();
 }
 
 // ---------- Weekly weight and people ----------
@@ -512,7 +538,8 @@ const viewName = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.
 function render() {
   const name = viewName(), focused = document.activeElement?.id;
   for (const v of Object.keys(VIEWS)) $(`view-${v}`).hidden = v !== name;
-  document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${["week", "surahs", "english", "russian"].includes(name) ? "today" : name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  $("menuButton").toggleAttribute("data-current", ["study", "dreams", "data"].includes(name));
+  document.querySelectorAll("nav a, #menu a").forEach((a) => (a.hash === `#${["week", "surahs", "english", "russian"].includes(name) ? "today" : name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   VIEWS[name]();
   if (focused && document.activeElement?.id !== focused) $(focused)?.focus({ preventScroll: true });
 }
@@ -538,6 +565,18 @@ render();
 // Photos whose dream is gone (its undo has long expired).
 GrowPhotos.ids().then((ids) => ids.filter((id) => !data.dreams.some((d) => d.id === id)).forEach(GrowPhotos.remove)).catch((e) => console.warn(e));
 navigator.storage?.persist?.(); // asks the browser not to clear saved data when space runs low
+
+// ---------- Folded parts, look and menu ----------
+const OPEN = "growOpen", opened = new Set(readJson(OPEN) ?? []);
+document.querySelectorAll("#panels > details, #coursesToday > details").forEach((p) => {
+  p.open = opened.has(p.id);
+  p.addEventListener("toggle", () => { if (p.open) opened.add(p.id); else opened.delete(p.id); store(OPEN, [...opened]); });
+});
+document.addEventListener("change", () => { if (viewName() === "today") renderCounts(); });
+$("look").value = localStorage.growLook ?? "light";
+$("look").onchange = (e) => { localStorage.growLook = e.target.value; setLook(); };
+$("dayPick").addEventListener("click", (e) => { try { e.target.showPicker(); } catch { /* the field itself still works */ } });
+$("menu").addEventListener("click", () => $("menu").hidePopover?.());
 
 // ---------- New versions ----------
 // A tab can stay open for days, above all on a phone. On return it checks for a newer version and loads it.

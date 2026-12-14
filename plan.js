@@ -44,7 +44,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     $("dayPlan").hidden = !["videos", "routine", "meals"].some((list) => getData()[list].length);
     $("dayPlanTitle").textContent = ahead ? `Plan for ${fmtDay(shown, { weekday: "long" })}` : "Day plan";
     $("dayPlanNext").textContent = ahead ? "Back" : "See next day";
-    $("dayPlanText").textContent = !blocks.length ? "Nothing planned." : `${blocks.filter((b) => b.done).length} of ${blocks.length} done`;
+    $("dayPlanText").textContent = !blocks.length ? "Nothing planned" : `${blocks.filter((b) => b.done).length} of ${blocks.length} done`;
     $("agenda").innerHTML = blocks.map((b) => `<li class="block ${b.done ? "done" : ""}" data-start="${b.start ?? ""}" data-end="${b.end ?? ""}">
       <input type="checkbox" id="b-${b.id}" data-block="${b.id}" aria-label="${Grow.KINDS[b.kind]}, ${span(b)}, done" ${b.done ? "checked" : ""}>
       <time>${span(b)}</time>

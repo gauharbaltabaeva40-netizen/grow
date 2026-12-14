@@ -1,4 +1,4 @@
-// Tasks by importance and urgency, surahs to learn, and the sound of finishing something. app.js supplies `host`.
+// Tasks by importance and urgency, and surahs to learn.
 const startTasks = ({ $, esc, plural, fmtDay, getData, save, render }) => {
   let day = Grow.dayKey(), today = day;
   const short = (key) => fmtDay(key, { day: "numeric", month: "short" });
@@ -11,8 +11,8 @@ const startTasks = ({ $, esc, plural, fmtDay, getData, save, render }) => {
   };
   function renderTasks(list, later) {
     const open = list.filter((t) => !t.done).length;
-    $("todoText").textContent = !list.length ? (day === today ? "Nothing to do yet. Add the one thing that matters most." : "No tasks on this day.")
-      : open ? `${plural(open, "task")} left. Start at the top.` : "All done.";
+    $("todoText").textContent = !list.length ? (day === today ? "Add the one thing that matters most" : "None on this day")
+      : open ? `${plural(open, "task")} left` : "All done";
     $("todoAdd").hidden = day !== today;
     $("matrix").innerHTML = Grow.LEVELS.map(([name, about], i) => {
       const items = list.filter((t) => t.level === i + 1);
@@ -38,7 +38,7 @@ const startTasks = ({ $, esc, plural, fmtDay, getData, save, render }) => {
     <a class="item" href="https://quran.com/${n}" target="_blank" rel="noopener">${n}. ${esc(name)}<small>${plural(verses, "verse")}, read and listen</small></a></div>`; };
   function renderSurahs() {
     const { learned, next, last } = Grow.surahWeek(getData(), day, today), known = Object.keys(getData().surahs).length;
-    $("surahText").textContent = `${learned.length} of ${Grow.SURAHS_A_WEEK} learned ${Grow.weekStart(day) === Grow.weekStart(today) ? "this week" : "that week"}, ${known} of 114 in all.`;
+    $("surahText").textContent = `${learned.length} of ${Grow.SURAHS_A_WEEK} ${Grow.weekStart(day) === Grow.weekStart(today) ? "this week" : "that week"}, ${known} of 114 in all`;
     $("surahList").innerHTML = learned.map((n) => surah(n, true, "surah")).join("") + next.map((n) => surah(n, false, "surah")).join("");
     $("surahRepeat").textContent = last.length ? `Repeat from last week: ${last.map((n) => Grow.SURAHS[n - 1][0]).join(", ")}.` : "";
   }
@@ -55,35 +55,6 @@ const startTasks = ({ $, esc, plural, fmtDay, getData, save, render }) => {
     else return;
     save(); render();
   });
-
-  // ---------- Sound ----------
-  const SOUND = "growSound";
-  let audio = null;
-  // Two bright notes and a short metal rattle: a coin landing in a till.
-  function coin() {
-    try {
-      audio ??= new AudioContext();
-      audio.resume();
-      const now = audio.currentTime + 0.01, out = audio.createGain();
-      out.gain.value = 0.22; out.connect(audio.destination);
-      const ring = (hz, at, length, level) => {
-        const o = audio.createOscillator(), g = audio.createGain();
-        o.type = "triangle"; o.frequency.value = hz;
-        g.gain.setValueAtTime(0, now + at); g.gain.linearRampToValueAtTime(level, now + at + 0.004); g.gain.exponentialRampToValueAtTime(0.001, now + at + length);
-        o.connect(g).connect(out); o.start(now + at); o.stop(now + at + length);
-      };
-      const rattle = audio.createBufferSource(), buffer = audio.createBuffer(1, audio.sampleRate * 0.09, audio.sampleRate), noise = buffer.getChannelData(0);
-      for (let i = 0; i < noise.length; i++) noise[i] = (Math.random() * 2 - 1) * (1 - i / noise.length) ** 3;
-      const high = audio.createBiquadFilter(); high.type = "highpass"; high.frequency.value = 5000;
-      rattle.buffer = buffer; rattle.connect(high).connect(out); rattle.start(now);
-      ring(988, 0.03, 0.12, 0.8); ring(1319, 0.11, 0.7, 1); ring(2637, 0.11, 0.5, 0.35); ring(3951, 0.11, 0.35, 0.18);
-    } catch (e) { console.warn("No sound", e); }
-  }
-  const soundOn = () => localStorage.getItem(SOUND) !== "off";
-  $("soundOn").checked = soundOn();
-  $("soundOn").onchange = (e) => { localStorage.setItem(SOUND, e.target.checked ? "on" : "off"); if (e.target.checked) coin(); };
-  // Listens before the page redraws, while the tick is still a direct answer to the tap.
-  document.addEventListener("change", (e) => { if (e.target.type === "checkbox" && e.target.checked && e.target.id !== "soundOn" && soundOn()) coin(); }, true);
 
   function renderToday(shownDay, now) {
     day = shownDay; today = now;

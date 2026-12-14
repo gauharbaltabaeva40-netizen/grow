@@ -6,20 +6,29 @@
 <title>Grow</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Nunito:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css?v=14">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#1e7a48">
+<meta name="theme-color" content="#e8ddf7">
+<script>
+const setLook = () => { const v = localStorage.growLook ?? "light"; document.documentElement.style.colorScheme = v === "auto" ? "light dark" : v;
+  const dark = v === "dark" || (v === "auto" && matchMedia("(prefers-color-scheme: dark)").matches); document.querySelector("meta[name=theme-color]").content = dark ? "#33284a" : "#e8ddf7"; };
+setLook();
+</script>
 </head>
 <body>
 <header>
   <a class="brand" href="#today">Grow</a>
   <nav aria-label="Sections">
-    <a href="#today">Today</a><a href="#plan">Plan</a><a href="#food">Food</a><a href="#habits">Habits</a><a href="#study">Study</a><a href="#dreams">Dreams</a><a href="#data">Data</a>
+    <a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 13c0-4 3-6 7-6 0 4-3 6-7 6ZM12 16c0-3-2.500-5-6-5 0 3 2.500 5 6 5Z"/></svg>Today</a><a href="#plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Plan</a><a href="#food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16a8 8 0 0 1-16 0ZM9 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4"/></svg>Food</a><a href="#habits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="m8.500 12 2.500 2.500 4.500-5"/></svg>Habits</a>
+    <a class="wide" href="#study">Study</a><a class="wide" href="#dreams">Dreams</a><a class="wide" href="#data">Data</a>
+    <button id="menuButton" popovertarget="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</button>
   </nav>
 </header>
+<div id="menu" popover><a href="#study">Study</a><a href="#dreams">Dreams</a><a href="#english">English plan</a><a href="#russian">Russian plan</a><a href="#surahs">Surahs</a><a href="#data">Data and settings</a></div>
+<div id="petals" aria-hidden="true"></div>
 
 <main>
   <section id="view-today" hidden>
@@ -27,19 +36,17 @@
       <div class="hero-text">
         <div class="daynav">
           <button id="prevDay" class="round" aria-label="Previous day">‹</button>
-          <span id="dayLabel"></span>
+          <div class="daypick"><span id="dayLabel" aria-hidden="true"></span><input id="dayPick" type="date" aria-label="Go to date"></div>
           <button id="nextDay" class="round" aria-label="Next day">›</button>
-          <label class="sr" for="dayPick">Go to date</label><input id="dayPick" type="date">
           <button id="backToday" class="plain">Back to today</button>
         </div>
         <h1 id="todayTitle"></h1>
-        <div id="todayHabits"></div>
+        <ul id="five"></ul>
       </div>
       <div id="plant"></div>
     </div>
-    <div class="page dayplan">
-      <h2>Tasks</h2>
-      <p id="todoText"></p>
+    <div class="page" id="panels">
+      <details class="panel tasks" id="panelTasks"><summary><h2>Tasks</h2><small id="todoText"></small></summary>
       <form id="todoAdd">
         <label class="sr" for="todoTitle">New task</label><input id="todoTitle" maxlength="200" autocomplete="off" placeholder="What needs doing?">
         <label class="sr" for="todoLevel">How pressing</label><select id="todoLevel"></select>
@@ -47,26 +54,26 @@
       </form>
       <div id="matrix"></div>
       <details id="todoLater"><summary id="todoLaterCount"></summary><div id="todoLaterList"></div></details>
-    </div>
-    <div class="page dayplan" id="dayPlan">
-      <div class="dayplanhead"><h2 id="dayPlanTitle"></h2><p id="dayPlanText"></p><button id="dayPlanNext" class="plain"></button></div>
-      <ol id="agenda"></ol>
-      <div id="dayMeals"><h2>Meals</h2><div id="mealList"></div></div>
-    </div>
-    <div class="cols">
-      <div>
-        <h2>Goals this week</h2>
-        <div id="todayGoals"></div>
-        <a id="toWeek" class="more" href="#week"></a>
-        <div id="coursesToday"></div>
-        <h2 class="later">Surahs</h2>
-        <p id="surahText"></p>
+      </details>
+      <details class="panel plan" id="dayPlan"><summary><h2 id="dayPlanTitle"></h2><small id="dayPlanText"></small></summary>
+        <button id="dayPlanNext" class="plain"></button>
+        <ol id="agenda"></ol>
+        <div id="dayMeals"><h3>Meals</h3><div id="mealList"></div></div>
+      </details>
+      <details class="panel habits" id="panelHabits"><summary><h2>Habits</h2><small id="habitSum"></small></summary>
+        <div id="todayHabits"></div>
+      </details>
+      <div id="coursesToday"></div>
+      <details class="panel surahs" id="panelSurahs"><summary><h2>Surahs</h2><small id="surahText"></small></summary>
         <div id="surahList"></div>
         <p id="surahRepeat"></p>
         <a class="more" href="#surahs">All surahs</a>
-      </div>
-      <div>
-        <h2>Check-in</h2>
+      </details>
+      <details class="panel goals" id="panelGoals"><summary><h2>Goals</h2><small id="goalSum"></small></summary>
+        <div id="todayGoals"></div>
+        <a id="toWeek" class="more" href="#week"></a>
+      </details>
+      <details class="panel check-in" id="panelCheck"><summary><h2>Check-in</h2><small id="checkSum"></small></summary>
         <fieldset><legend>Mood</legend><div id="mood" class="choices"></div></fieldset>
         <label for="sleep">Hours of sleep</label>
         <input id="sleep" type="number" min="0" max="24" step="0.5" inputmode="decimal" placeholder="7.5">
@@ -74,21 +81,23 @@
         <input id="people" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="0">
         <label for="note">Note</label>
         <textarea id="note" rows="3" maxlength="5000" placeholder="What is worth remembering about this day?"></textarea>
-      </div>
-    </div>
-    <div class="weekly" id="weekly">
+      </details>
+      <details class="panel weight" id="weekly"><summary><h2>Weight and people</h2><small id="weekSum"></small></summary>
+      <div class="weekly">
       <div>
-        <h2>Weekly weight</h2>
+        <h3>Weekly weight</h3>
         <label for="weight" id="weightLabel"></label>
         <div class="row"><input id="weight" type="number" min="20" max="400" step="0.1" inputmode="decimal" placeholder="kg"></div>
         <p id="weightText" role="status"></p>
         <div id="weightChart"></div>
       </div>
       <div>
-        <h2>New people by week</h2>
+        <h3>New people by week</h3>
         <p id="peopleText"></p>
         <div id="peopleChart"></div>
       </div>
+      </div>
+      </details>
     </div>
   </section>
 
@@ -288,6 +297,8 @@
           <button id="copyLink" class="ghost">Copy link</button>
         </div>
       </div>
+      <h2>Look</h2>
+      <label class="sr" for="look">Colours</label><select id="look"><option value="light">Light pastel</option><option value="dark">Dark pastel</option><option value="auto">Same as this device</option></select>
       <h2>Sound</h2>
       <label class="check sound"><input type="checkbox" id="soundOn"><span>Play a coin sound when I finish something</span></label>
       <h2>Back up</h2>
@@ -303,16 +314,17 @@
   </section>
 </main>
 <div id="toast" role="status"></div>
-<script src="config.js?v=13"></script>
-<script src="logic.js?v=13"></script>
-<script src="merge.js?v=13"></script>
-<script src="photos.js?v=13"></script>
-<script src="qr.js?v=13"></script>
-<script src="sync.js?v=13"></script>
-<script src="plan.js?v=13"></script>
-<script src="week.js?v=13"></script>
-<script src="tasks.js?v=13"></script>
-<script src="course.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="config.js?v=14"></script>
+<script src="logic.js?v=14"></script>
+<script src="merge.js?v=14"></script>
+<script src="photos.js?v=14"></script>
+<script src="qr.js?v=14"></script>
+<script src="sync.js?v=14"></script>
+<script src="plan.js?v=14"></script>
+<script src="week.js?v=14"></script>
+<script src="tasks.js?v=14"></script>
+<script src="joy.js?v=14"></script>
+<script src="course.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

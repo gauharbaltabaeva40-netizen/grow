@@ -233,6 +233,26 @@ const Grow = (() => {
     return { learned, next: SURAHS.map((_, i) => 114 - i).filter((n) => !data.surahs[n]).slice(0, left), last: during(addDays(week, -7)) };
   }
 
+  // The day's five: the few things that matter most, so the long lists can stay folded.
+  // Chosen from how things stood when the day began, so ticking one never swaps it for another.
+  const TURN = { course: [0, 2, 4, 5], russian: [1, 3, 5, 6], surahs: [0, 2, 4, 6] }; // weekdays, Monday is 0
+  function dayFive(data, day) {
+    const open = (done) => !done || done === day, week = weekStart(day), at = Math.round((Date.parse(day) - Date.parse(week)) / 864e5), left = 7 - at;
+    const turn = (kind, n) => n > 0 && (TURN[kind].includes(at) || n >= left);
+    const todos = data.todos.filter((t) => open(t.done) && t.date <= day).sort((a, b) => a.level - b.level || a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    const task = (t) => ({ kind: "todo", id: t.id, title: t.title, about: LEVELS[t.level - 1][0], done: t.done === day });
+    const steps = ["course", "russian"].flatMap((list) => {
+      const due = courseOrder(data[list].filter((x) => open(x.done) && x.week <= week));
+      return turn(list, due.length) ? [{ kind: "step", list, id: due[0].id, title: due[0].title, about: list === "course" ? "English" : "Russian", link: due[0].link, done: due[0].done === day }] : [];
+    });
+    const before = Object.values(data.surahs).filter((v) => v !== "known" && v < day && weekStart(v) === week).length;
+    const n = SURAHS.map((_, i) => 114 - i).find((x) => open(data.surahs[x]));
+    const surahs = n && turn("surahs", SURAHS_A_WEEK - before) ? [{ kind: "surah", id: String(n), title: SURAHS[n - 1][0], about: "Surah", link: `https://quran.com/${n}`, done: data.surahs[n] === day }] : [];
+    const habits = data.habits.filter((h) => !h.link).map((h) => ({ kind: "habit", id: h.id, title: h.name, about: "Habit", done: isDone(data, h.id, day) }));
+    const first = todos.filter((t) => t.level === 1).slice(0, 2), rest = todos.filter((t) => !first.includes(t) && t.level < 4);
+    return [...first.map(task), ...steps, ...surahs, ...rest.slice(0, 1).map(task), ...habits, ...rest.slice(1).map(task)].slice(0, 5);
+  }
+
   const byTime = (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
 
   // Everything planned for one day, in order of time: video work for that date, then the weekly blocks.
@@ -295,7 +315,7 @@ const Grow = (() => {
   const newestFirst = (sessions) => sessions.map((s, i) => [s, i])
     .sort(([a, i], [b, j]) => b.date.localeCompare(a.date) || j - i).map(([s]) => s);
 
-  return { STEPS, courseOrder, courseWeek, moveCourse, LEVELS, SURAHS, SURAHS_A_WEEK, todoList, surahWeek, METHODS, MOODS, STATUS, STEP, KINDS, MEALS, byTime, agenda, menuOf, mealsFor, addPlan, dayKey, toDate, addDays, weekStart, isDay, newId, empty, clean, cleanSession,
+  return { dayFive, STEPS, courseOrder, courseWeek, moveCourse, LEVELS, SURAHS, SURAHS_A_WEEK, todoList, surahWeek, METHODS, MOODS, STATUS, STEP, KINDS, MEALS, byTime, agenda, menuOf, mealsFor, addPlan, dayKey, toDate, addDays, weekStart, isDay, newId, empty, clean, cleanSession,
     fromOldTracker, isDone, streaks, dayShare, methodName, weeks, weekSummary, methodStats, verdict, newestFirst };
 })();
 if (typeof module !== "undefined") module.exports = Grow;
