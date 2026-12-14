@@ -28,7 +28,7 @@ function load() {
   if (saved) return Grow.clean(saved);
   // First visit: starter habits, plus everything from the old tracker (its key is left in place).
   const first = Grow.empty();
-  first.habits = STARTERS.map((name) => ({ id: Grow.newId(), name, created: Grow.dayKey() }));
+  first.habits = STARTERS.map((name) => ({ id: Grow.newId(), name, created: Grow.dayKey(), link: "" }));
   first.sessions = Grow.fromOldTracker(readJson(OLD_KEY));
   return first;
 }
@@ -54,7 +54,7 @@ let editing = null;   // id of the session being edited
 save();
 
 function dayData(key) {
-  return (data.days[key] ??= { mood: null, sleep: null, people: null, note: "", habits: {}, blocks: {}, tasks: [0, 1, 2].map(() => ({ text: "", done: false })) });
+  return (data.days[key] ??= { mood: null, sleep: null, people: null, note: "", habits: {}, blocks: {} });
 }
 function setHabit(id, key, on) {
   const d = dayData(key);
@@ -64,6 +64,7 @@ function setHabit(id, key, on) {
 
 const plan = startPlan({ $, esc, plural, fmtDay, getData: () => data, setData: (next) => { data = next; }, dayData, save: () => save(), render: () => render(), toast });
 
+const tasks = startTasks({ $, esc, plural, fmtDay, getData: () => data, save: () => save(), render: () => render() });
 const week = startWeek({ $, esc, plural, fmtDay, getData: () => data, save: () => save() });
 
 // ---------- Today ----------
@@ -104,15 +105,12 @@ function renderToday() {
     : day === today ? "What will you grow today?" : "Nothing ticked on this day";
   $("todayHabits").innerHTML = data.habits.map((h) => {
     const { current } = Grow.streaks(data, h.id, today);
-    return `<label class="check"><input type="checkbox" id="t-${h.id}" data-habit="${h.id}" data-day="${day}" ${Grow.isDone(data, h.id, day) ? "checked" : ""}>
-      <span>${esc(h.name)}</span>${current > 1 ? `<small>${current}-day streak</small>` : ""}</label>`;
+    const box = `<input type="checkbox" id="t-${h.id}" data-habit="${h.id}" data-day="${day}" ${h.link ? `aria-label="${esc(h.name)}, done"` : ""} ${Grow.isDone(data, h.id, day) ? "checked" : ""}>`;
+    const streak = current > 1 ? `<small>${current}-day streak</small>` : "";
+    return h.link ? `<div class="check">${box}<a href="${esc(h.link)}" target="_blank" rel="noopener"><span>${esc(h.name)}</span>${streak}<b>Open</b></a></div>`
+      : `<label class="check">${box}<span>${esc(h.name)}</span>${streak}</label>`;
   }).join("") || '<p><a href="#habits">Add a habit</a> and it becomes a leaf here.</p>';
   $("plant").innerHTML = plantSvg(total, done);
-  $("tasks").innerHTML = [0, 1, 2].map((i) => {
-    const t = d?.tasks[i] || { text: "", done: false };
-    return `<div class="task"><input type="checkbox" id="done-${i}" data-task="${i}" aria-label="Priority ${i + 1} done" ${t.done ? "checked" : ""}>
-      <input id="task-${i}" data-task="${i}" maxlength="200" autocomplete="off" aria-label="Priority ${i + 1}" placeholder="${["The one thing that matters most", "Second", "Third"][i]}" value="${esc(t.text)}"></div>`;
-  }).join("");
   $("mood").innerHTML = Grow.MOODS.map((m, i) =>
     `<label><input type="radio" name="dayMood" id="mood-${i}" value="${i + 1}" ${d?.mood === i + 1 ? "checked" : ""}><span>${m}</span></label>`).join("");
   $("sleep").value = d?.sleep ?? "";
@@ -120,6 +118,7 @@ function renderToday() {
   $("note").value = d?.note ?? "";
   plan.renderDay(day, today);
   week.renderGoals(day, today);
+  tasks.renderToday(day, today);
   renderWeekly();
 }
 
@@ -225,7 +224,8 @@ function renderHabits() {
   $("habitList").innerHTML = data.habits.map((h) => {
     const s = Grow.streaks(data, h.id, today);
     return `<div class="habit">
-      <input class="name" id="n-${h.id}" data-rename="${h.id}" maxlength="60" aria-label="Habit name" value="${esc(h.name)}">
+      <div class="hname"><input class="name" id="n-${h.id}" data-rename="${h.id}" maxlength="60" aria-label="Habit name" value="${esc(h.name)}">
+        <input class="name link" id="l-${h.id}" data-link="${h.id}" type="url" maxlength="500" autocomplete="off" aria-label="Link for ${esc(h.name)}" placeholder="Add a link, e.g. your course" value="${esc(h.link)}"></div>
       <div class="week">${week.map((k) => `<label>${fmtDay(k, { weekday: "short" }).slice(0, 2)}<input type="checkbox" id="w-${h.id}-${k}" data-habit="${h.id}" data-day="${k}"
         aria-label="${esc(h.name)}, ${fmtDay(k, { weekday: "long", day: "numeric", month: "long" })}" ${Grow.isDone(data, h.id, k) ? "checked" : ""}></label>`).join("")}</div>
       <div class="streak">${plural(s.current, "day")}<small>best ${s.best}</small></div>
@@ -440,17 +440,16 @@ $("addHabit").onsubmit = (e) => {
   e.preventDefault();
   const name = $("habitName").value.trim();
   if (!name) return;
-  data.habits.push({ id: Grow.newId(), name, created: today });
+  data.habits.push({ id: Grow.newId(), name, created: today, link: "" });
   $("habitName").value = "";
   save(); render();
 };
 // Text fields save while typing and do not redraw, so focus and clicks are never lost.
 $("view-today").addEventListener("input", (e) => {
   const t = e.target;
-  if (t.dataset.habit || t.dataset.block || t.dataset.goal || t.id === "weight") return;
+  if (t.dataset.habit || t.dataset.block || t.dataset.goal || t.dataset.todo || t.dataset.surah || t.closest("#todoAdd") || t.id === "weight" || t.id === "dayPick") return;
   const d = dayData(day);
-  if (t.dataset.task) d.tasks[t.dataset.task][t.type === "checkbox" ? "done" : "text"] = t.type === "checkbox" ? t.checked : t.value;
-  else if (t.name === "dayMood") d.mood = Number(t.value);
+  if (t.name === "dayMood") d.mood = Number(t.value);
   else if (t.id === "sleep") d.sleep = t.value !== "" && t.value >= 0 && t.value <= 24 ? Number(t.value) : null;
   else if (t.id === "people") d.people = /^\d{1,3}$/.test(t.value) ? Number(t.value) : null;
   else if (t.id === "note") d.note = t.value;
@@ -458,7 +457,13 @@ $("view-today").addEventListener("input", (e) => {
   if (t.id === "people") renderWeekly(true);
 });
 document.addEventListener("change", (e) => {
-  const { habit, day: key, rename, block } = e.target.dataset;
+  const { habit, day: key, rename, block, link } = e.target.dataset;
+  if (link) {
+    const h = data.habits.find((x) => x.id === link), text = e.target.value.trim();
+    if (!h) return;
+    h.link = Grow.clean({ habits: [{ ...h, link: text }] }).habits[0].link;
+    if (text && !h.link) toast("A link starts with https://"); else { save(); toast(h.link ? "Link saved" : "Link removed"); }
+  }
   if (block) plan.tick(block, e.target.checked);
   if (habit) { setHabit(habit, key, e.target.checked); render(); }
   if (rename) {
@@ -500,12 +505,12 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- Pages ----------
-const VIEWS = { today: renderToday, week: () => week.render(today), plan: () => plan.renderPlan(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
+const VIEWS = { today: renderToday, week: () => week.render(today), surahs: tasks.renderAllSurahs, plan: () => plan.renderPlan(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
 const viewName = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.hash.slice(1) : "today");
 function render() {
   const name = viewName(), focused = document.activeElement?.id;
   for (const v of Object.keys(VIEWS)) $(`view-${v}`).hidden = v !== name;
-  document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${name === "week" ? "today" : name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${["week", "surahs"].includes(name) ? "today" : name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   VIEWS[name]();
   if (focused && document.activeElement?.id !== focused) $(focused)?.focus({ preventScroll: true });
 }
@@ -531,6 +536,21 @@ render();
 // Photos whose dream is gone (its undo has long expired).
 GrowPhotos.ids().then((ids) => ids.filter((id) => !data.dreams.some((d) => d.id === id)).forEach(GrowPhotos.remove)).catch((e) => console.warn(e));
 navigator.storage?.persist?.(); // asks the browser not to clear saved data when space runs low
+
+// ---------- New versions ----------
+// A tab can stay open for days, above all on a phone. On return it checks for a newer version and loads it.
+async function updateCheck() {
+  if (document.hidden || isTyping() || document.querySelector("dialog[open]")) return;
+  const version = (text) => text.match(/app\.js\?v=(\d+)/)?.[1];
+  try {
+    const res = await fetch(location.pathname, { cache: "no-store" }), online = res.ok && version(await res.text()), mine = version(document.documentElement.innerHTML);
+    if (!online || Number(online) <= Number(mine) || sessionStorage.growUpdate === online || isTyping()) return;
+    sessionStorage.growUpdate = online; // once per version, so it can never loop
+    location.reload();
+  } catch { /* offline */ }
+}
+document.addEventListener("visibilitychange", updateCheck);
+setInterval(updateCheck, 30 * 60000);
 
 // ---------- Sync ----------
 const isTyping = () => document.activeElement?.matches("main textarea, main input:not([type=checkbox], [type=radio])");

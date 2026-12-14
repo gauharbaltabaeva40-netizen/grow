@@ -2,7 +2,7 @@
 
 A personal growth space: daily check-in, habits and a study tracker.
 
-- **Today**: habits, top three priorities, mood, sleep, new people met and a note; weight once a week. Past days can be filled in.
+- **Today**: habits (a habit can open a link, such as a course), tasks in an Eisenhower matrix that carry over until done, four surahs a week, mood, sleep, new people met and a note; weight once a week. Past days can be filled in.
 - **Week** (opened from Today): goals, the week in numbers beside the one before, and a short look back.
 - **Plan**: videos with filming, editing and publishing times, a weekly routine, strategy notes and a bank of ideas. The day's part shows on Today.
 - **Food**: two weekly menus that take turns, a shopping list and rules. The day's meals show on Today.
@@ -17,4 +17,4 @@ No build step: open `index.html`. After changing a script or the styles, raise t
 
 Devices sync through Supabase without an account or password. The first device makes a random code (Data > Connect my devices); other devices join by scanning its QR code. The code never leaves the devices: data is encrypted with it before it is sent, so the database holds only unreadable text, and it accepts a single owner. To set it up elsewhere, run `supabase.sql` and fill in `config.js`; with empty values sync is off.
 
-`logic.js` holds the data rules, `merge.js` the sync rules, `sync.js` the encrypted exchange, `qr.js` the QR code, `plan.js` the plan, `week.js` the weekly review, `app.js` the page, `style.css` the look.
+`logic.js` holds the data rules, `merge.js` the sync rules, `sync.js` the encrypted exchange, `qr.js` the QR code, `plan.js` the plan, `week.js` the weekly review, `tasks.js` tasks, surahs and the coin sound, `app.js` the page, `style.css` the look.

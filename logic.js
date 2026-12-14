@@ -13,6 +13,11 @@ const Grow = (() => {
   const KINDS = { film: "Film", edit: "Edit", publish: "Publish", study: "Study", commute: "On the way", free: "Free time", rest: "Rest", plan: "Plan" };
   const MEALS = { breakfast: "Breakfast", lunch: "Lunch", snack: "Snack" };
   const MENU_START = "2026-12-14"; // the Monday menu A first began; the two menus then take turns week by week
+  // The Eisenhower matrix, most pressing first. A task's level is its place here, 1 to 4.
+  const LEVELS = [["Do first", "Important and urgent"], ["Plan", "Important, not urgent"], ["Quick", "Urgent, not important"], ["Later", "Neither"]];
+  const SURAHS_A_WEEK = 4;
+  const SURAHS = ("Al-Fatihah 7,Al-Baqarah 286,Ali 'Imran 200,An-Nisa 176,Al-Ma'idah 120,Al-An'am 165,Al-A'raf 206,Al-Anfal 75,At-Tawbah 129,Yunus 109,Hud 123,Yusuf 111,Ar-Ra'd 43,Ibrahim 52,Al-Hijr 99,An-Nahl 128,Al-Isra 111,Al-Kahf 110,Maryam 98,Ta-Ha 135,Al-Anbiya 112,Al-Hajj 78,Al-Mu'minun 118,An-Nur 64,Al-Furqan 77,Ash-Shu'ara 227,An-Naml 93,Al-Qasas 88,Al-'Ankabut 69,Ar-Rum 60,Luqman 34,As-Sajdah 30,Al-Ahzab 73,Saba 54,Fatir 45,Ya-Sin 83,As-Saffat 182,Sad 88,Az-Zumar 75,Ghafir 85,Fussilat 54,Ash-Shura 53,Az-Zukhruf 89,Ad-Dukhan 59,Al-Jathiyah 37,Al-Ahqaf 35,Muhammad 38,Al-Fath 29,Al-Hujurat 18,Qaf 45,Adh-Dhariyat 60,At-Tur 49,An-Najm 62,Al-Qamar 55,Ar-Rahman 78,Al-Waqi'ah 96,Al-Hadid 29,Al-Mujadila 22,Al-Hashr 24,Al-Mumtahanah 13,As-Saff 14,Al-Jumu'ah 11,Al-Munafiqun 11,At-Taghabun 18,At-Talaq 12,At-Tahrim 12,Al-Mulk 30,Al-Qalam 52,Al-Haqqah 52,Al-Ma'arij 44,Nuh 28,Al-Jinn 28,Al-Muzzammil 20,Al-Muddaththir 56,Al-Qiyamah 40,Al-Insan 31,Al-Mursalat 50,An-Naba 40,An-Nazi'at 46,'Abasa 42,At-Takwir 29,Al-Infitar 19,Al-Mutaffifin 36,Al-Inshiqaq 25,Al-Buruj 22,At-Tariq 17,Al-A'la 19,Al-Ghashiyah 26,Al-Fajr 30,Al-Balad 20,Ash-Shams 15,Al-Layl 21,Ad-Duha 11,Ash-Sharh 8,At-Tin 8,Al-'Alaq 19,Al-Qadr 5,Al-Bayyinah 8,Az-Zalzalah 8,Al-'Adiyat 11,Al-Qari'ah 11,At-Takathur 8,Al-'Asr 3,Al-Humazah 9,Al-Fil 5,Quraysh 4,Al-Ma'un 7,Al-Kawthar 3,Al-Kafirun 6,An-Nasr 3,Al-Masad 5,Al-Ikhlas 4,Al-Falaq 5,An-Nas 6").split(",")
+    .map((s) => { const at = s.lastIndexOf(" "); return [s.slice(0, at), Number(s.slice(at + 1))]; }); // [name, verses], in order
   const MIN_SESSIONS = 3; // sessions a method needs before it is compared
 
   const pad = (n) => String(n).padStart(2, "0");
@@ -45,7 +50,7 @@ const Grow = (() => {
     };
   }
 
-  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {} });
+  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {}, todos: [], surahs: {} });
 
   const isTime = (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   function cleanSlot(s) { // when a video is filmed or edited; without a start it means "during that day"
@@ -66,7 +71,10 @@ const Grow = (() => {
   const cleanMeal = (m) => m && oneOf(m.menu, [0, 1]) !== null && oneOf(m.weekday, [0, 1, 2, 3, 4, 5, 6]) !== null && {
     id: safeId(m.id), menu: m.menu, weekday: m.weekday, breakfast: str(m.breakfast, 300), lunch: str(m.lunch, 300), snack: str(m.snack, 300) };
   const cleanItem = (x) => x && str(x.title, 200).trim() && { id: safeId(x.id), title: str(x.title, 200).trim(), amount: str(x.amount, 60), price: count(x.price), bought: x.bought === true };
-  const PLAN_LISTS = { videos: cleanVideo, routine: cleanBlock, notes: cleanNote, ideas: cleanIdea, meals: cleanMeal, shopping: cleanItem, foodNotes: cleanNote };
+  const cleanTodo = (x) => x && str(x.title, 200).trim() && isDay(x.date) && { id: safeId(x.id), title: str(x.title, 200).trim(), level: oneOf(x.level, [1, 2, 3, 4]) ?? 2,
+    date: x.date, done: isDay(x.done) ? x.done : null };
+  const cleanLink = (v) => { const s = str(v, 500).trim(); return /^https?:\/\/[^\s"<>]+$/i.test(s) ? s : ""; };
+  const PLAN_LISTS = { videos: cleanVideo, routine: cleanBlock, notes: cleanNote, ideas: cleanIdea, meals: cleanMeal, shopping: cleanItem, foodNotes: cleanNote, todos: cleanTodo };
 
   // Accepts anything (saved data, a backup file) and returns well-formed data.
   function clean(raw) {
@@ -74,15 +82,15 @@ const Grow = (() => {
     if (!raw || typeof raw !== "object") return out;
     for (const h of Array.isArray(raw.habits) ? raw.habits : []) {
       const name = str(h?.name, 60).trim();
-      if (name) out.habits.push({ id: safeId(h.id), name, created: isDay(h.created) ? h.created : dayKey() });
+      if (name) out.habits.push({ id: safeId(h.id), name, created: isDay(h.created) ? h.created : dayKey(), link: cleanLink(h.link) });
     }
-    const ids = new Set(out.habits.map((h) => h.id));
+    const ids = new Set(out.habits.map((h) => h.id)), old = [];
     for (const [key, d] of Object.entries(raw.days || {})) {
       if (!isDay(key) || !d) continue;
-      const tasks = Array.isArray(d.tasks) ? d.tasks : [];
+      // Days once had their own three tasks. They become tasks on the list, with the same id on every device.
+      (Array.isArray(d.tasks) ? d.tasks : []).forEach((t, i) => { if (t?.text) old.push({ id: `t${key.replaceAll("-", "")}${i}`, title: t.text, level: i ? 2 : 1, date: key, done: t.done === true ? key : null }); });
       out.days[key] = {
         mood: num(d.mood, 1, 5), sleep: num(d.sleep, 0, 24), people: Number.isInteger(d.people) ? num(d.people, 0, 999) : null, note: str(d.note, 5000),
-        tasks: [0, 1, 2].map((i) => ({ text: str(tasks[i]?.text, 200), done: tasks[i]?.done === true })),
         habits: Object.fromEntries(Object.entries(d.habits || {}).filter(([id, v]) => v === true && ids.has(id))),
         blocks: Object.fromEntries(Object.entries(d.blocks || {}).filter(([id, v]) => v === true && /^([a-z]+(-\d{4}){1,2}|meal-[a-z]+)$/.test(id))),
       };
@@ -101,6 +109,8 @@ const Grow = (() => {
     }
     for (const [list, fix] of Object.entries(PLAN_LISTS))
       out[list] = (Array.isArray(raw[list]) ? raw[list] : []).map(fix).filter(Boolean);
+    out.todos.push(...old.map(cleanTodo).filter((t) => t && !out.todos.some((x) => x.id === t.id)));
+    for (const [n, v] of Object.entries(raw.surahs || {})) if (SURAHS[n - 1] && (v === "known" || isDay(v))) out.surahs[n] = v; // the day it was learned
     out.sessions = (Array.isArray(raw.sessions) ? raw.sessions : []).map(cleanSession).filter(Boolean);
     return out;
   }
@@ -186,7 +196,22 @@ const Grow = (() => {
     return { videos, planned: videos.length, published: videos.filter((v) => v.status === 3).length, views: total(videos.map((v) => v.views).filter((n) => n !== null)),
       habitDone, habitDue, goals: goals.length, reached: goals.filter((g) => g.done).length, sleep: average("sleep"), mood: average("mood"),
       people: total(past.map((k) => data.days[k]?.people).filter((n) => Number.isInteger(n))),
+      tasks: data.todos.filter((t) => keys.includes(t.done)).length || null, surahs: surahWeek(data, week, today).learned.length || null,
       minutes: total(data.sessions.filter((s) => keys.includes(s.date) && s.minutes).map((s) => s.minutes)), kg: data.weights[week] ?? null };
+  }
+
+  // A day's tasks, most pressing first. What was not finished earlier stays on the list, at its own level.
+  function todoList(data, day) {
+    const order = (a, b) => a.level - b.level || !!a.done - !!b.done || a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+    return { list: data.todos.filter((t) => t.done === day || (!t.done && t.date <= day)).sort(order),
+      later: data.todos.filter((t) => !t.done && t.date > day).sort((a, b) => a.date.localeCompare(b.date) || order(a, b)) };
+  }
+
+  // Surahs learned in a day's week, the ones to learn next (from the short ones at the end) and last week's, to repeat.
+  function surahWeek(data, day, today) {
+    const week = weekStart(day), during = (w) => Object.keys(data.surahs).filter((n) => data.surahs[n] !== "known" && weekStart(data.surahs[n]) === w).map(Number).sort((a, b) => b - a);
+    const learned = during(week), left = week === weekStart(today) ? Math.max(SURAHS_A_WEEK - learned.length, 0) : 0;
+    return { learned, next: SURAHS.map((_, i) => 114 - i).filter((n) => !data.surahs[n]).slice(0, left), last: during(addDays(week, -7)) };
   }
 
   const byTime = (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
@@ -223,6 +248,7 @@ const Grow = (() => {
       videos: (x, old) => ({ ...x, status: Math.max(x.status, old.status), views: old.views ?? x.views, followers: old.followers ?? x.followers, leads: old.leads ?? x.leads }),
       ideas: (x, old) => ({ ...x, used: old.used || x.used }),
       shopping: (x, old) => ({ ...x, bought: old.bought }),
+      todos: (x, old) => old,
     };
     for (const list of Object.keys(PLAN_LISTS)) {
       const fresh = new Map(plan[list].map((x) => [x.id, x]));
@@ -247,7 +273,7 @@ const Grow = (() => {
   const newestFirst = (sessions) => sessions.map((s, i) => [s, i])
     .sort(([a, i], [b, j]) => b.date.localeCompare(a.date) || j - i).map(([s]) => s);
 
-  return { METHODS, MOODS, STATUS, STEP, KINDS, MEALS, byTime, agenda, menuOf, mealsFor, addPlan, dayKey, toDate, addDays, weekStart, isDay, newId, empty, clean, cleanSession,
+  return { LEVELS, SURAHS, SURAHS_A_WEEK, todoList, surahWeek, METHODS, MOODS, STATUS, STEP, KINDS, MEALS, byTime, agenda, menuOf, mealsFor, addPlan, dayKey, toDate, addDays, weekStart, isDay, newId, empty, clean, cleanSession,
     fromOldTracker, isDone, streaks, dayShare, methodName, weeks, weekSummary, methodStats, verdict, newestFirst };
 })();
 if (typeof module !== "undefined") module.exports = Grow;

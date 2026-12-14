@@ -6,24 +6,27 @@ const GrowSync = (() => {
   const text = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));
   const same = (a, b) => text(a) === text(b);
 
-  const PLAN = { v: "videos", r: "routine", n: "notes", i: "ideas", m: "meals", b: "shopping", f: "foodNotes" };
+  const PLAN = { v: "videos", r: "routine", n: "notes", i: "ideas", m: "meals", b: "shopping", f: "foodNotes", t: "todos" };
 
-  const KINDS = ["h", "s", "d", "w", "x", "g", ...Object.keys(PLAN)];
+  const KINDS = ["h", "s", "d", "w", "x", "g", "q", "l", ...Object.keys(PLAN)];
 
   function flatten(data) {
     const out = {}, ids = new Set(data.habits.map((h) => h.id));
-    for (const { id, ...h } of data.habits) out[`h/${id}`] = h;
+    for (const { id, link, ...h } of data.habits) {
+      out[`h/${id}`] = h;
+      if (link) out[`l/${id}`] = link; // apart from the habit, because versions before links would drop it
+    }
     for (const { id, ...s } of data.sessions) out[`s/${id}`] = s;
     for (const [key, d] of Object.entries(data.days)) {
       if (d.mood !== null) out[`d/${key}/mood`] = d.mood;
       if (d.sleep !== null) out[`d/${key}/sleep`] = d.sleep;
       if (d.people !== null) out[`d/${key}/people`] = d.people;
       if (d.note) out[`d/${key}/note`] = d.note;
-      d.tasks.forEach((t, i) => { if (t.text || t.done) out[`d/${key}/task/${i}`] = t; });
       for (const id of Object.keys(d.blocks)) out[`d/${key}/block/${id}`] = true;
       for (const id of Object.keys(d.habits)) if (ids.has(id)) out[`d/${key}/habit/${id}`] = true;
     }
     for (const [week, kg] of Object.entries(data.weights)) out[`w/${week}`] = kg;
+    for (const [n, v] of Object.entries(data.surahs)) out[`q/${n}`] = v;
     for (const { id, ...x } of data.dreams) out[`x/${id}`] = x;
     for (const [week, r] of Object.entries(data.reviews)) {
       r.goals.forEach((g, i) => { if (g.text || g.done) out[`g/${week}/goal/${i}`] = g; });
@@ -36,7 +39,7 @@ const GrowSync = (() => {
 
   // Returns plain data; pass it through Grow.clean before use. Ids start with their creation time, so they sort by age.
   function unflatten(entries) {
-    const raw = { version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {} };
+    const links = {}, raw = { version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {}, todos: [], surahs: {} };
     for (const key of Object.keys(entries).sort()) {
       const v = entries[key][1];
       if (v === null) continue;
@@ -44,6 +47,8 @@ const GrowSync = (() => {
       if (kind === "h") raw.habits.push({ ...v, id });
       else if (kind === "s") raw.sessions.push({ ...v, id });
       else if (kind === "w") raw.weights[id] = v;
+      else if (kind === "l") links[id] = v;
+      else if (kind === "q") raw.surahs[id] = v;
       else if (kind === "x") raw.dreams.push({ ...v, id });
       else if (kind === "g" && field) {
         const r = (raw.reviews[id] ??= { goals: [] });
@@ -51,12 +56,13 @@ const GrowSync = (() => {
       } else if (Object.hasOwn(PLAN, kind)) raw[PLAN[kind]].push({ ...v, id });
       else if (kind === "d" && field) {
         const d = (raw.days[id] ??= { tasks: [], habits: {}, blocks: {} });
-        if (field === "task") d.tasks[sub] = v;
+        if (field === "task") d.tasks[sub] = v; // from before the task list
         else if (field === "habit") d.habits[sub] = v;
         else if (field === "block") d.blocks[sub] = v;
         else d[field] = v;
       }
     }
+    for (const h of raw.habits) h.link = links[h.id];
     return raw;
   }
 

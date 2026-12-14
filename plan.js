@@ -22,6 +22,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     meals: { name: "day", fields: [["menu", "Menu", [["0", "A"], ["1", "B"]], "half"], ["weekday", "Day", options(DAYS), "half"],
       ...options(Grow.MEALS).map(([k, t]) => [k, t, "area"])] },
     shopping: { name: "item", fields: [["title", "Item", "text"], ["amount", "Amount", "text", "half"], ["price", "Price, ₸", "number", "half"]] },
+    todos: { name: "task", fields: [["title", "Task", "text"], ["level", "How pressing", Grow.LEVELS.map(([name, about], i) => [String(i + 1), `${name}: ${about.toLowerCase()}`])], ["date", "Do it on", "date", "half"]] },
     foodNotes: { name: "note", fields: [["title", "Title", "text"], ["text", "Note", "area"]] },
   };
   const REQUIRED = ["title", "date", "time", "start"];
@@ -175,7 +176,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     const item = { ...(data[list][at] ?? { id: Grow.newId(), from: today }) };
     for (const [key, , type] of FORMS[list].fields) {
       const text = form.elements[key].value.trim(), [a, b] = key.split(".");
-      const value = type === "number" || ["status", "weekday", "menu"].includes(key) ? (text === "" ? null : Number(text)) : text;
+      const value = type === "number" || ["status", "weekday", "menu", "level"].includes(key) ? (text === "" ? null : Number(text)) : text;
       if (b) item[a] = { ...item[a], [b]: value }; else item[a] = value;
     }
     const [clean] = Grow.clean({ [list]: [item] })[list];

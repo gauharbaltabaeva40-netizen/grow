@@ -167,9 +167,19 @@ button.menuday{display:grid;grid-template-columns:104px repeat(3,minmax(0,1fr));
 .loadbtn{width:max-content}
 #qr svg{display:block;width:min(280px,100%);border-radius:12px;margin:16px 0}#syncStatus.bad{color:var(--bad);font-weight:600}#joinLink{flex:1;min-width:0}
 h2.later{margin-top:36px}.goal:has(:checked) span{text-decoration:line-through;color:var(--soft)}#todayGoals{display:grid;gap:8px}.goal{border:1px solid var(--line)}
-#toWeek{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:600;text-underline-offset:3px}
+.more{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:600;text-underline-offset:3px}
 #view-week .page{padding-bottom:0}.weekcols{padding-top:32px}#weekTitle{margin-bottom:0}
 #weekFacts{width:100%;border-collapse:collapse;margin-bottom:16px}#weekFacts :is(td,th){padding:10px 0;text-align:right;font-weight:400;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 #weekFacts thead th{font-size:14px;color:var(--soft)}#weekFacts th[scope=row]{text-align:left}#weekFacts td:nth-child(2){font-weight:600}#weekFacts td:nth-child(3),#weekFacts .none{color:var(--soft);font-weight:400}
 #weekHabits{list-style:none;margin:0;padding:0}#weekHabits li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
 .ticks{display:flex;gap:4px}.ticks i{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;border:1px solid var(--soft);font-style:normal;font-size:14px;color:var(--soft)}.ticks .on{background:var(--leaf);border-color:var(--leaf);color:var(--onleaf);font-weight:600}.ticks .later{border-color:var(--line)}
+.check a{flex:1;display:flex;align-items:center;gap:12px;min-height:44px;color:inherit;text-decoration:none}.check a b{font-size:14px;text-decoration:underline;text-underline-offset:3px}.check a small+b{margin-left:0}.check a b:nth-child(2){margin-left:auto}
+.habit .hname .link{min-height:34px;padding-block:4px;font-size:14px;font-weight:400;color:var(--soft)}
+#todoAdd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px) auto;gap:10px;margin-bottom:24px}
+#matrix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px}.level h3{margin:0;padding-bottom:8px;border-bottom:3px solid var(--line);font-size:18px;font-weight:600}.level h3 small{margin-left:6px;font-size:14px;font-weight:400;color:var(--soft)}
+.level p{margin:12px 0 0;color:var(--soft)}.l1 h3{border-color:var(--pot)}.l2 h3{border-color:var(--leaf)}.l3 h3{border-color:var(--sun)}.l4 h3{border-color:var(--soft)}
+.todo{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line)}.todo .item{flex:1;display:block;min-height:48px;padding:11px 0;border:0;border-radius:0;background:none;color:inherit;font-weight:400;text-align:left;text-decoration:none;overflow-wrap:anywhere}.todo.done button.item{color:var(--soft);text-decoration:line-through}
+a.item:hover{text-decoration:underline;text-underline-offset:3px}#todoLater{margin-top:20px}#todoLater summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+#surahRepeat:not(:empty){margin:14px 0 0}#allSurahs{columns:3 260px;column-gap:40px}#allSurahs .todo{break-inside:avoid}.sound{border:1px solid var(--line)}
+@media(max-width:760px){.hname{grid-column:1}#matrix{grid-template-columns:minmax(0,1fr)}.level.empty{display:none}#todoAdd{grid-template-columns:minmax(0,1fr) auto}#todoTitle{grid-column:1/-1}}
+#todoLater summary::after{content:"+";margin-left:12px;font-size:22px;line-height:1}#todoLater[open] summary::after{content:"−"}@media(max-width:760px){.habit .del{align-self:start}}
