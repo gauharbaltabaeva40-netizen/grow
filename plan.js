@@ -23,9 +23,10 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
       ...options(Grow.MEALS).map(([k, t]) => [k, t, "area"])] },
     shopping: { name: "item", fields: [["title", "Item", "text"], ["amount", "Amount", "text", "half"], ["price", "Price, ₸", "number", "half"]] },
     todos: { name: "task", fields: [["title", "Task", "text"], ["level", "How pressing", Grow.LEVELS.map(([name, about], i) => [String(i + 1), `${name}: ${about.toLowerCase()}`])], ["date", "Do it on", "date", "half"]] },
+    course: { name: "step", fields: [["title", "Step", "area"], ["kind", "Kind", options(Grow.STEPS), "half"], ["week", "Any day of its week", "date", "half"], ["link", "Link (optional)", "url"]] },
     foodNotes: { name: "note", fields: [["title", "Title", "text"], ["text", "Note", "area"]] },
   };
-  const REQUIRED = ["title", "date", "time", "start"];
+  const REQUIRED = ["title", "week", "date", "time", "start"];
   let tab = "videos", foodTab = "meals", today = Grow.dayKey(), open = null; // open: { list, id, idea } of the item in the form
 
   const EMPTY = `<p>Nothing is loaded on this device yet. Choose your Grow file, or add things by hand.</p>
@@ -156,7 +157,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
   // ---------- Form ----------
   const form = $("planForm");
   function openForm(list, id, idea) {
-    const { name, fields } = FORMS[list], item = getData()[list].find((x) => x.id === id) ?? { date: today, time: "13:00", status: 0, weekday: 0, kind: "study", start: "09:00", menu: 0, title: idea?.title, topic: idea?.topic };
+    const { name, fields } = FORMS[list], item = getData()[list].find((x) => x.id === id) ?? { week: today, date: today, time: "13:00", status: 0, weekday: 0, kind: "study", start: "09:00", menu: 0, title: idea?.title, topic: idea?.topic };
     open = { list, id, idea: idea?.id };
     $("planFormTitle").textContent = `${id ? "Edit" : "New"} ${name}`;
     $("planDelete").hidden = !id;
@@ -200,6 +201,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     if (b) openForm(b.dataset.edititem, b.dataset.id);
     const idea = e.target.closest("[data-planidea]");
     if (idea) openForm("videos", null, getData().ideas.find((x) => x.id === idea.dataset.planidea));
+    if (e.target.id === "courseAdd") openForm("course", null);
     if (e.target.id === "clearBought") { for (const x of getData().shopping) x.bought = false; save(); render(); }
   });
 
@@ -208,7 +210,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     setData(next);
     if (!save()) return setData(before);
     tab = "videos"; foodTab = "meals";
-    toast(`Loaded: ${[[pack.videos ?? [], "video"], [pack.ideas ?? [], "idea"], [pack.meals ?? [], "menu day"], [Object.keys(pack.days ?? {}), "past day"]].filter(([x]) => x.length).map(([x, word]) => plural(x.length, word)).join(", ")}`, () => setData(before));
+    toast(`Loaded: ${[[pack.videos ?? [], "video"], [pack.ideas ?? [], "idea"], [pack.meals ?? [], "menu day"], [pack.course ?? [], "course step"], [Object.keys(pack.days ?? {}), "past day"]].filter(([x]) => x.length).map(([x, word]) => plural(x.length, word)).join(", ")}`, () => setData(before));
   }
   return { renderDay, renderPlan, renderFood, markNow, tick, load };
 };

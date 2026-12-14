@@ -6,7 +6,7 @@ const GrowSync = (() => {
   const text = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));
   const same = (a, b) => text(a) === text(b);
 
-  const PLAN = { v: "videos", r: "routine", n: "notes", i: "ideas", m: "meals", b: "shopping", f: "foodNotes", t: "todos" };
+  const PLAN = { v: "videos", r: "routine", n: "notes", i: "ideas", m: "meals", b: "shopping", f: "foodNotes", t: "todos", e: "course" };
 
   const KINDS = ["h", "s", "d", "w", "x", "g", "q", "l", ...Object.keys(PLAN)];
 
@@ -39,7 +39,7 @@ const GrowSync = (() => {
 
   // Returns plain data; pass it through Grow.clean before use. Ids start with their creation time, so they sort by age.
   function unflatten(entries) {
-    const links = {}, raw = { version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {}, todos: [], surahs: {} };
+    const links = {}, raw = { version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {}, todos: [], surahs: {}, course: [] };
     for (const key of Object.keys(entries).sort()) {
       const v = entries[key][1];
       if (v === null) continue;

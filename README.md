@@ -17,4 +17,4 @@ No build step: open `index.html`. After changing a script or the styles, raise t
 
 Devices sync through Supabase without an account or password. The first device makes a random code (Data > Connect my devices); other devices join by scanning its QR code. The code never leaves the devices: data is encrypted with it before it is sent, so the database holds only unreadable text, and it accepts a single owner. To set it up elsewhere, run `supabase.sql` and fill in `config.js`; with empty values sync is off.
 
-`logic.js` holds the data rules, `merge.js` the sync rules, `sync.js` the encrypted exchange, `qr.js` the QR code, `plan.js` the plan, `week.js` the weekly review, `tasks.js` tasks, surahs and the coin sound, `app.js` the page, `style.css` the look.
+`logic.js` holds the data rules, `merge.js` the sync rules, `sync.js` the encrypted exchange, `qr.js` the QR code, `plan.js` the plan, `week.js` the weekly review, `tasks.js` tasks, surahs and the coin sound, `course.js` a course spread over weeks, `app.js` the page, `style.css` the look.

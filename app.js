@@ -65,6 +65,7 @@ function setHabit(id, key, on) {
 const plan = startPlan({ $, esc, plural, fmtDay, getData: () => data, setData: (next) => { data = next; }, dayData, save: () => save(), render: () => render(), toast });
 
 const tasks = startTasks({ $, esc, plural, fmtDay, getData: () => data, save: () => save(), render: () => render() });
+const course = startCourse({ $, esc, plural, fmtDay, getData: () => data, setData: (d) => { data = d; }, save: () => save(), render: () => render(), toast });
 const week = startWeek({ $, esc, plural, fmtDay, getData: () => data, save: () => save() });
 
 // ---------- Today ----------
@@ -119,6 +120,7 @@ function renderToday() {
   plan.renderDay(day, today);
   week.renderGoals(day, today);
   tasks.renderToday(day, today);
+  course.renderToday(day, today);
   renderWeekly();
 }
 
@@ -399,7 +401,7 @@ async function importFile(e) {
     const fresh = (Array.isArray(raw.dreams) && !data.dreams.length ? raw.dreams : []).filter((d) => d?.photo); // never beside a dream map that is already there
     if (fresh.length) await addDreams(fresh);
     plan.load(raw);
-    location.hash = raw.videos ? "plan" : "today";
+    location.hash = raw.videos ? "plan" : raw.course ? "english" : "today";
     render();
     return;
   }
@@ -447,7 +449,7 @@ $("addHabit").onsubmit = (e) => {
 // Text fields save while typing and do not redraw, so focus and clicks are never lost.
 $("view-today").addEventListener("input", (e) => {
   const t = e.target;
-  if (t.dataset.habit || t.dataset.block || t.dataset.goal || t.dataset.todo || t.dataset.surah || t.closest("#todoAdd") || t.id === "weight" || t.id === "dayPick") return;
+  if (t.dataset.habit || t.dataset.block || t.dataset.goal || t.dataset.todo || t.dataset.surah || t.dataset.step || t.closest("#todoAdd") || t.id === "weight" || t.id === "dayPick") return;
   const d = dayData(day);
   if (t.name === "dayMood") d.mood = Number(t.value);
   else if (t.id === "sleep") d.sleep = t.value !== "" && t.value >= 0 && t.value <= 24 ? Number(t.value) : null;
@@ -505,12 +507,12 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- Pages ----------
-const VIEWS = { today: renderToday, week: () => week.render(today), surahs: tasks.renderAllSurahs, plan: () => plan.renderPlan(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
+const VIEWS = { today: renderToday, week: () => week.render(today), surahs: tasks.renderAllSurahs, english: () => course.renderAll(today), plan: () => plan.renderPlan(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
 const viewName = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.hash.slice(1) : "today");
 function render() {
   const name = viewName(), focused = document.activeElement?.id;
   for (const v of Object.keys(VIEWS)) $(`view-${v}`).hidden = v !== name;
-  document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${["week", "surahs"].includes(name) ? "today" : name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${["week", "surahs", "english"].includes(name) ? "today" : name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   VIEWS[name]();
   if (focused && document.activeElement?.id !== focused) $(focused)?.focus({ preventScroll: true });
 }

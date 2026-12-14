@@ -17,6 +17,7 @@ const startWeek = ({ $, esc, plural, fmtDay, getData, save }) => {
     ["Habits done", (s) => (s.habitDue ? `${Math.round((s.habitDone / s.habitDue) * 100)}%` : null)],
     ["Goals reached", (s) => (s.goals ? `${s.reached} of ${s.goals}` : null)],
     ["Tasks done", (s) => s.tasks],
+    ["English steps", (s) => s.steps],
     ["Surahs learned", (s) => s.surahs && `${s.surahs} of ${Grow.SURAHS_A_WEEK}`],
     ["Sleep a night", (s) => s.sleep && `${s.sleep} h`],
     ["Mood", (s) => s.mood && `${s.mood} of 5`],
