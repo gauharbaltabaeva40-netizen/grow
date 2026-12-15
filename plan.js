@@ -26,7 +26,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     course: { name: "step", fields: [["title", "Step", "area"], ["kind", "Kind", options(Grow.STEPS), "half"], ["week", "Any day of its week", "date", "half"], ["link", "Link (optional)", "url"]] },
     foodNotes: { name: "note", fields: [["title", "Title", "text"], ["text", "Note", "area"]] },
   };
-  FORMS.russian = FORMS.course;
+  FORMS.russian = FORMS.uni = FORMS.course;
   const REQUIRED = ["title", "week", "date", "time", "start"];
   let tab = "videos", foodTab = "meals", today = Grow.dayKey(), open = null; // open: { list, id, idea } of the item in the form
 
@@ -211,7 +211,7 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     setData(next);
     if (!save()) return setData(before);
     tab = "videos"; foodTab = "meals";
-    toast(`Loaded: ${[[pack.videos ?? [], "video"], [pack.ideas ?? [], "idea"], [pack.meals ?? [], "menu day"], [[...(pack.course ?? []), ...(pack.russian ?? [])], "course step"], [Object.keys(pack.days ?? {}), "past day"]].filter(([x]) => x.length).map(([x, word]) => plural(x.length, word)).join(", ")}`, () => setData(before));
+    toast(`Loaded: ${[[pack.videos ?? [], "video"], [pack.ideas ?? [], "idea"], [pack.meals ?? [], "menu day"], [[...(pack.uni ?? []), ...(pack.course ?? []), ...(pack.russian ?? [])], "course step"], [Object.keys(pack.days ?? {}), "past day"]].filter(([x]) => x.length).map(([x, word]) => plural(x.length, word)).join(", ")}`, () => setData(before));
   }
   return { renderDay, renderPlan, renderFood, markNow, tick, load };
 };

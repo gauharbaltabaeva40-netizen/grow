@@ -427,7 +427,7 @@ async function importFile(e) {
     const fresh = (Array.isArray(raw.dreams) && !data.dreams.length ? raw.dreams : []).filter((d) => d?.photo); // never beside a dream map that is already there
     if (fresh.length) await addDreams(fresh);
     plan.load(raw);
-    location.hash = raw.videos ? "plan" : raw.course ? "english" : raw.russian ? "russian" : "today";
+    location.hash = raw.videos ? "plan" : raw.uni ? "uni" : raw.course ? "english" : raw.russian ? "russian" : "today";
     render();
     return;
   }
@@ -533,13 +533,13 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- Pages ----------
-const VIEWS = { today: renderToday, week: () => week.render(today), surahs: tasks.renderAllSurahs, english: () => courses.renderPage("english", today), russian: () => courses.renderPage("russian", today), plan: () => plan.renderPlan(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
+const VIEWS = { today: renderToday, week: () => week.render(today), surahs: tasks.renderAllSurahs, uni: () => courses.renderPage("uni", today), english: () => courses.renderPage("english", today), russian: () => courses.renderPage("russian", today), plan: () => plan.renderPlan(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
 const viewName = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.hash.slice(1) : "today");
 function render() {
   const name = viewName(), focused = document.activeElement?.id;
   for (const v of Object.keys(VIEWS)) $(`view-${v}`).hidden = v !== name;
   $("menuButton").toggleAttribute("data-current", ["study", "dreams", "data"].includes(name));
-  document.querySelectorAll("nav a, #menu a").forEach((a) => (a.hash === `#${["week", "surahs", "english", "russian"].includes(name) ? "today" : name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  document.querySelectorAll("nav a, #menu a").forEach((a) => (a.hash === `#${["week", "surahs", "uni", "english", "russian"].includes(name) ? "today" : name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   VIEWS[name]();
   if (focused && document.activeElement?.id !== focused) $(focused)?.focus({ preventScroll: true });
 }

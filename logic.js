@@ -51,7 +51,7 @@ const Grow = (() => {
     };
   }
 
-  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {}, todos: [], surahs: {}, course: [], russian: [] });
+  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {}, todos: [], surahs: {}, course: [], russian: [], uni: [] });
 
   const isTime = (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   function cleanSlot(s) { // when a video is filmed or edited; without a start it means "during that day"
@@ -77,7 +77,7 @@ const Grow = (() => {
   const cleanLink = (v) => { const s = str(v, 500).trim(); return /^https?:\/\/[^\s"<>]+$/i.test(s) ? s : ""; };
   const cleanStep = (x) => x && str(x.title, 200).trim() && isDay(x.week) && { id: safeId(x.id), title: str(x.title, 200).trim(), kind: oneOf(x.kind, Object.keys(STEPS)) ?? "lesson",
     week: weekStart(x.week), link: cleanLink(x.link), done: isDay(x.done) ? x.done : null };
-  const PLAN_LISTS = { videos: cleanVideo, routine: cleanBlock, notes: cleanNote, ideas: cleanIdea, meals: cleanMeal, shopping: cleanItem, foodNotes: cleanNote, todos: cleanTodo, course: cleanStep, russian: cleanStep };
+  const PLAN_LISTS = { videos: cleanVideo, routine: cleanBlock, notes: cleanNote, ideas: cleanIdea, meals: cleanMeal, shopping: cleanItem, foodNotes: cleanNote, todos: cleanTodo, course: cleanStep, russian: cleanStep, uni: cleanStep };
 
   // Accepts anything (saved data, a backup file) and returns well-formed data.
   function clean(raw) {
@@ -199,7 +199,7 @@ const Grow = (() => {
     return { videos, planned: videos.length, published: videos.filter((v) => v.status === 3).length, views: total(videos.map((v) => v.views).filter((n) => n !== null)),
       habitDone, habitDue, goals: goals.length, reached: goals.filter((g) => g.done).length, sleep: average("sleep"), mood: average("mood"),
       people: total(past.map((k) => data.days[k]?.people).filter((n) => Number.isInteger(n))),
-      english: data.course.filter((x) => keys.includes(x.done)).length || null, russian: data.russian.filter((x) => keys.includes(x.done)).length || null, tasks: data.todos.filter((t) => keys.includes(t.done)).length || null, surahs: surahWeek(data, week, today).learned.length || null,
+      english: data.course.filter((x) => keys.includes(x.done)).length || null, russian: data.russian.filter((x) => keys.includes(x.done)).length || null, uni: data.uni.filter((x) => keys.includes(x.done)).length || null, tasks: data.todos.filter((t) => keys.includes(t.done)).length || null, surahs: surahWeek(data, week, today).learned.length || null,
       minutes: total(data.sessions.filter((s) => keys.includes(s.date) && s.minutes).map((s) => s.minutes)), kg: data.weights[week] ?? null };
   }
 
@@ -245,12 +245,14 @@ const Grow = (() => {
       const due = courseOrder(data[list].filter((x) => open(x.done) && x.week <= week));
       return turn(list, due.length) ? [{ kind: "step", list, id: due[0].id, title: due[0].title, about: list === "course" ? "English" : "Russian", link: due[0].link, done: due[0].done === day }] : [];
     });
+    const uni = courseOrder(data.uni.filter((x) => open(x.done) && x.week <= week)).slice(0, 2) // university comes first: two steps a day
+      .map((x) => ({ kind: "step", list: "uni", id: x.id, title: x.title, about: "University", link: x.link, done: x.done === day }));
     const before = Object.values(data.surahs).filter((v) => v !== "known" && v < day && weekStart(v) === week).length;
     const n = SURAHS.map((_, i) => 114 - i).find((x) => open(data.surahs[x]));
     const surahs = n && turn("surahs", SURAHS_A_WEEK - before) ? [{ kind: "surah", id: String(n), title: SURAHS[n - 1][0], about: "Surah", link: `https://quran.com/${n}`, done: data.surahs[n] === day }] : [];
     const habits = data.habits.filter((h) => !h.link).map((h) => ({ kind: "habit", id: h.id, title: h.name, about: "Habit", done: isDone(data, h.id, day) }));
     const first = todos.filter((t) => t.level === 1).slice(0, 2), rest = todos.filter((t) => !first.includes(t) && t.level < 4);
-    return [...first.map(task), ...steps, ...surahs, ...rest.slice(0, 1).map(task), ...habits, ...rest.slice(1).map(task)].slice(0, 5);
+    return [...first.map(task), ...uni, ...steps, ...surahs, ...rest.slice(0, 1).map(task), ...habits, ...rest.slice(1).map(task)].slice(0, 5);
   }
 
   const byTime = (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
@@ -291,6 +293,7 @@ const Grow = (() => {
       todos: (x, old) => old,
       course: keepStep,
       russian: keepStep,
+      uni: keepStep,
     };
     for (const list of Object.keys(PLAN_LISTS)) {
       const fresh = new Map(plan[list].map((x) => [x.id, x]));

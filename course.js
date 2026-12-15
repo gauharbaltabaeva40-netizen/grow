@@ -1,7 +1,7 @@
 // Courses to finish: lessons, practice and tests, each set for a week. What is not done in its week stays on Today.
 // Every course is a list in the data with its own part of Today and its own page, both drawn here.
 const startCourses = ({ $, esc, plural, fmtDay, getData, setData, save, render, toast }) => {
-  const COURSES = [["course", "english", "English"], ["russian", "russian", "Russian"]]; // [list, page, name]
+  const COURSES = [["uni", "uni", "University"], ["course", "english", "English"], ["russian", "russian", "Russian"]]; // [list, page, name]
   let day = Grow.dayKey(), today = day;
   const short = (key) => fmtDay(key, { day: "numeric", month: "short" });
   const long = (key) => fmtDay(key, { day: "numeric", month: "long", year: "numeric" });
