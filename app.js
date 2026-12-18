@@ -542,7 +542,31 @@ function render() {
   $("menuButton").toggleAttribute("data-current", ["study", "dreams", "data"].includes(name));
   document.querySelectorAll("nav a, #menu a").forEach((a) => (a.hash === `#${["week", "surahs", "uni", "english", "russian"].includes(name) ? "today" : name}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   VIEWS[name]();
+  if (name === "today") foldDone();
   if (focused && document.activeElement?.id !== focused) $(focused)?.focus({ preventScroll: true });
+}
+// Every checklist on Today keeps only what is left; what is done waits under a folded "Done" at its end.
+// A row just ticked stays a moment, so the tick is seen, then joins the others.
+const FOLDS = ["#five", "#agenda", "#mealList", "#todayHabits", "#surahList", "#coursesToday .steps"], foldOpen = new Set(), seen = new Map();
+function foldDone() {
+  document.querySelectorAll(FOLDS.join(",")).forEach((box, i) => {
+    const key = `${box.id || box.closest("[id]").id}`, rows = [...box.children].filter((r) => r.querySelector("input[type=checkbox]")?.checked);
+    const ids = new Set(rows.map((r) => r.querySelector("input").id)), before = seen.get(key), fresh = before?.day === day ? rows.filter((r) => !before.ids.has(r.querySelector("input").id)) : [];
+    seen.set(key, { day, ids });
+    if (!rows.length) return;
+    const fold = () => {
+      if (!box.isConnected || box.querySelector(".donefold")) return;
+      const list = box.tagName === "UL" ? document.createElement("ul") : document.createElement("div"), details = document.createElement("details");
+      details.className = "donefold";
+      details.open = foldOpen.has(key);
+      details.ontoggle = () => (details.open ? foldOpen.add(key) : foldOpen.delete(key));
+      details.innerHTML = `<summary>Done (${rows.length})</summary>`;
+      rows.forEach((r) => { r.classList.remove("leaving"); list.append(r); });
+      details.append(list);
+      if (box.tagName === "UL") { const li = document.createElement("li"); li.className = "donefold-row"; li.append(details); box.append(li); } else box.append(details);
+    };
+    if (fresh.length && !joy.calm()) { fresh.forEach((r) => r.classList.add("leaving")); setTimeout(fold, 450); } else fold();
+  });
 }
 function newDayCheck() {
   const now = Grow.dayKey();
