@@ -27,6 +27,8 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     foodNotes: { name: "note", fields: [["title", "Title", "text"], ["text", "Note", "area"]] },
   };
   FORMS.russian = FORMS.uni = FORMS.course;
+  FORMS.money = { name: "entry", fields: [["type", "Kind", options(Grow.MONEY), "half"], ["amount", "Amount, ₸", "number", "half"], ["note", "What, or who for a debt", "text"],
+    ["category", "Category (for spending and income)", Grow.SPEND.map((c) => [c, c])], ["date", "Date", "date", "third"], ["due", "Debt to settle by", "date", "third"], ["paid", "Debt settled on", "date", "third"]] };
   const REQUIRED = ["title", "week", "date", "time", "start"];
   let tab = "videos", foodTab = "meals", today = Grow.dayKey(), open = null; // open: { list, id, idea } of the item in the form
 
@@ -157,8 +159,8 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
 
   // ---------- Form ----------
   const form = $("planForm");
-  function openForm(list, id, idea) {
-    const { name, fields } = FORMS[list], item = getData()[list].find((x) => x.id === id) ?? { week: today, date: today, time: "13:00", status: 0, weekday: 0, kind: "study", start: "09:00", menu: 0, title: idea?.title, topic: idea?.topic };
+  function openForm(list, id, idea, preset) {
+    const { name, fields } = FORMS[list], item = getData()[list].find((x) => x.id === id) ?? { week: today, date: today, time: "13:00", status: 0, weekday: 0, kind: "study", start: "09:00", menu: 0, title: idea?.title, topic: idea?.topic, ...preset };
     open = { list, id, idea: idea?.id };
     $("planFormTitle").textContent = `${id ? "Edit" : "New"} ${name}`;
     $("planDelete").hidden = !id;
@@ -178,10 +180,11 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     const item = { ...(data[list][at] ?? { id: Grow.newId(), from: today }) };
     for (const [key, , type] of FORMS[list].fields) {
       const text = form.elements[key].value.trim(), [a, b] = key.split(".");
-      const value = type === "number" || ["status", "weekday", "menu", "level"].includes(key) ? (text === "" ? null : Number(text)) : text;
+      const value = type === "number" || ["status", "weekday", "menu", "level", "amount"].includes(key) ? (text === "" ? null : Number(text)) : text;
       if (b) item[a] = { ...item[a], [b]: value }; else item[a] = value;
     }
     const [clean] = Grow.clean({ [list]: [item] })[list];
+    if (!clean) return toast("Check the amount: a whole number above 0");
     if (at >= 0) data[list][at] = clean; else data[list].push(clean);
     const idea = data.ideas.find((x) => x.id === open.idea);
     if (idea) { idea.used = true; toast(`Planned for ${fmtDay(clean.date, { weekday: "long", day: "numeric", month: "long" })}`); }
@@ -213,5 +216,5 @@ const startPlan = ({ $, esc, plural, fmtDay, getData, setData, dayData, save, re
     tab = "videos"; foodTab = "meals";
     toast(`Loaded: ${[[pack.videos ?? [], "video"], [pack.ideas ?? [], "idea"], [pack.meals ?? [], "menu day"], [[...(pack.uni ?? []), ...(pack.course ?? []), ...(pack.russian ?? [])], "course step"], [Object.keys(pack.days ?? {}), "past day"]].filter(([x]) => x.length).map(([x, word]) => plural(x.length, word)).join(", ")}`, () => setData(before));
   }
-  return { renderDay, renderPlan, renderFood, markNow, tick, load };
+  return { renderDay, renderPlan, renderFood, markNow, tick, load, openForm };
 };

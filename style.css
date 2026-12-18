@@ -221,3 +221,21 @@ progress{display:block;width:100%;height:14px;margin:0 0 28px;border:0;border-ra
   .panel>summary{padding-inline:18px}.panel{--in:18px}.panel>:is(input,textarea){width:calc(100% - 36px)}
 }
 @media(max-width:760px){:is(#planList,.weeks) summary h2{font-size:18px}:is(#planList,.weeks) summary small{font-size:14px}.planbar .choices span{padding-inline:11px}}
+
+/* Money */
+#view-money .planbar{flex-wrap:wrap;gap:10px;justify-content:flex-start}#moneyStats{grid-template-columns:repeat(4,minmax(0,1fr))}#moneyStats dd{font-size:24px}
+#view-money section{margin-top:28px}.money{display:flex;align-items:center;gap:12px;margin-top:8px;padding:0 14px;border-radius:16px;background:var(--field);border:1px solid var(--line)}
+.money .item{flex:1;min-width:0;min-height:56px;padding:9px 0;border:0;background:none;color:inherit;font-weight:600;text-align:left;overflow-wrap:anywhere}
+.money .sum{flex:none;font-weight:700}.money.in .sum{color:var(--leaf2)}.money .ghost{flex:none;min-height:40px;padding-inline:12px}
+.money.coming{background:var(--p-lilac);border-color:var(--lilac);border-style:dashed}.money.late,.money.due{background:var(--p-pink);border-color:var(--rose)}.money.late small{color:var(--bad)}
+.money.paid{opacity:.6}.money.paid .item{text-decoration:line-through}#paidToggle{margin-top:10px}
+.monthhead{display:flex;align-items:center;gap:12px}.monthhead h2{margin:0;min-width:10ch;text-align:center}.monthhead .round:disabled{opacity:.4}
+#catBars{display:grid;gap:8px;margin:16px 0}.bar{display:grid;grid-template-columns:minmax(90px,8rem) 1fr auto;align-items:center;gap:10px;font-size:15px}
+.bar i{height:12px;width:calc(var(--w)*100%);border-radius:6px;background:var(--chart)}.bar b{font-weight:700}
+@media(max-width:760px){#moneyStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+
+/* Dragging a task to another box */
+#matrix [data-drag]{touch-action:pan-y;-webkit-user-select:none;user-select:none}#matrix [data-drag] .item{cursor:grab}
+#matrix .lifted{position:relative;z-index:5;pointer-events:none;border-radius:14px;background:var(--field);box-shadow:0 8px 24px #3b2b4833}
+#matrix.dragging .level{min-height:70px;border-radius:14px;outline:2px dashed transparent;outline-offset:6px}#matrix.dragging .level.empty{display:block}
+#matrix .level.over{outline-color:var(--focus);background:color-mix(in srgb,var(--field) 60%,transparent)}

@@ -66,6 +66,7 @@ const joy = startJoy({ $ });
 const plan = startPlan({ $, esc, plural, fmtDay, getData: () => data, setData: (next) => { data = next; }, dayData, save: () => save(), render: () => render(), toast });
 
 const tasks = startTasks({ $, esc, plural, fmtDay, getData: () => data, save: () => save(), render: () => render() });
+const money = startMoney({ $, esc, fmtDay, getData: () => data, save: () => save(), render: () => render(), toast, openForm: plan.openForm });
 const courses = startCourses({ $, esc, plural, fmtDay, getData: () => data, setData: (d) => { data = d; }, save: () => save(), render: () => render(), toast });
 const week = startWeek({ $, esc, plural, fmtDay, getData: () => data, save: () => save() });
 
@@ -533,7 +534,7 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- Pages ----------
-const VIEWS = { today: renderToday, week: () => week.render(today), surahs: tasks.renderAllSurahs, uni: () => courses.renderPage("uni", today), english: () => courses.renderPage("english", today), russian: () => courses.renderPage("russian", today), plan: () => plan.renderPlan(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
+const VIEWS = { today: renderToday, week: () => week.render(today), surahs: tasks.renderAllSurahs, uni: () => courses.renderPage("uni", today), english: () => courses.renderPage("english", today), russian: () => courses.renderPage("russian", today), plan: () => plan.renderPlan(today), money: () => money.renderPage(today), food: () => plan.renderFood(today), habits: renderHabits, study: renderStudy, dreams: renderDreams, data: renderData };
 const viewName = () => (Object.hasOwn(VIEWS, location.hash.slice(1)) ? location.hash.slice(1) : "today");
 function render() {
   const name = viewName(), focused = document.activeElement?.id;

@@ -6,7 +6,7 @@ const startTasks = ({ $, esc, plural, fmtDay, getData, save, render }) => {
   // ---------- Tasks ----------
   const row = (t) => {
     const late = !t.done && t.date < day, ahead = t.date > day && !t.done;
-    return `<div class="todo ${t.done ? "done" : ""}"><input type="checkbox" id="td-${t.id}" data-todo="${t.id}" aria-label="${esc(t.title)}, done" ${t.done ? "checked" : ""}>
+    return `<div class="todo ${t.done ? "done" : ""}" data-drag="${t.id}"><input type="checkbox" id="td-${t.id}" data-todo="${t.id}" aria-label="${esc(t.title)}, done" ${t.done ? "checked" : ""}>
       <button class="item" data-edititem="todos" data-id="${t.id}">${esc(t.title)}${late ? `<small>since ${short(t.date)}</small>` : ahead ? `<small>${fmtDay(t.date, { weekday: "short", day: "numeric", month: "short" })}, ${Grow.LEVELS[t.level - 1][0].toLowerCase()}</small>` : ""}</button></div>`;
   };
   function renderTasks(list, later) {
@@ -16,13 +16,57 @@ const startTasks = ({ $, esc, plural, fmtDay, getData, save, render }) => {
     $("todoAdd").hidden = day !== today;
     $("matrix").innerHTML = Grow.LEVELS.map(([name, about], i) => {
       const items = list.filter((t) => t.level === i + 1);
-      return `<section class="level l${i + 1} ${items.length ? "" : "empty"}"><h3>${name} <small>${about}</small></h3>${items.map(row).join("") || "<p>Nothing here.</p>"}</section>`;
+      return `<section class="level l${i + 1} ${items.length ? "" : "empty"}" data-level="${i + 1}"><h3>${name} <small>${about}</small></h3>${items.map(row).join("") || "<p>Nothing here.</p>"}</section>`;
     }).join("");
     $("matrix").hidden = !list.length;
     $("todoLater").hidden = !later.length;
     $("todoLaterCount").textContent = `Coming up (${later.length})`;
     $("todoLaterList").innerHTML = later.map(row).join("");
   }
+  // Hold a task and drag it to another box to change its level. A mouse starts at once; a finger holds a moment, so the page still scrolls.
+  let drag = null;
+  const boxAt = (x, y) => document.elementFromPoint(x, y)?.closest("#matrix [data-level]");
+  const stop = () => {
+    if (!drag) return;
+    clearTimeout(drag.wait);
+    drag.row.classList.remove("lifted"); drag.row.style.transform = "";
+    $("matrix").classList.remove("dragging");
+    document.querySelectorAll("#matrix .over").forEach((b) => b.classList.remove("over"));
+    drag = null;
+  };
+  const lift = () => { drag.on = true; drag.row.classList.add("lifted"); $("matrix").classList.add("dragging"); navigator.vibrate?.(15); };
+  $("matrix").addEventListener("pointerdown", (e) => {
+    const row = e.target.closest("[data-drag]");
+    if (!row || e.target.matches("input") || e.button > 0 || day !== today) return;
+    drag = { row, id: row.dataset.drag, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== "mouse" };
+    if (drag.touch) drag.wait = setTimeout(lift, 350);
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on) {
+      if (Math.hypot(dx, dy) < 8) return;
+      if (drag.touch) return stop(); // moved before the hold: the finger is scrolling
+      lift();
+    }
+    drag.row.style.transform = `translate(${dx}px, ${dy}px)`;
+    const box = boxAt(e.clientX, e.clientY);
+    document.querySelectorAll("#matrix [data-level]").forEach((b) => b.classList.toggle("over", b === box));
+  });
+  document.addEventListener("touchmove", (e) => { if (drag?.on) e.preventDefault(); }, { passive: false });
+  document.addEventListener("pointerup", (e) => {
+    if (!drag) return;
+    const { on, id } = drag, box = on && boxAt(e.clientX, e.clientY), t = getData().todos.find((x) => x.id === id);
+    stop();
+    if (!on) return;
+    const eat = (c) => { c.stopPropagation(); c.preventDefault(); }; // a drag is not a click
+    document.addEventListener("click", eat, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener("click", eat, { capture: true }), 0);
+    const level = Number(box?.dataset.level);
+    if (t && level && level !== t.level) { t.level = level; save(); render(); }
+  });
+  document.addEventListener("pointercancel", stop);
+
   $("todoLevel").innerHTML = Grow.LEVELS.map(([name, about], i) => `<option value="${i + 1}">${name}: ${about.toLowerCase()}</option>`).join("");
   $("todoAdd").onsubmit = (e) => {
     e.preventDefault();

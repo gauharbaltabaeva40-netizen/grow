@@ -51,7 +51,7 @@ const Grow = (() => {
     };
   }
 
-  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {}, todos: [], surahs: {}, course: [], russian: [], uni: [] });
+  const empty = () => ({ version: 1, habits: [], days: {}, sessions: [], weights: {}, dreams: [], videos: [], routine: [], notes: [], ideas: [], meals: [], shopping: [], foodNotes: [], reviews: {}, todos: [], surahs: {}, course: [], russian: [], uni: [], money: [] });
 
   const isTime = (t) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   function cleanSlot(s) { // when a video is filmed or edited; without a start it means "during that day"
@@ -77,7 +77,13 @@ const Grow = (() => {
   const cleanLink = (v) => { const s = str(v, 500).trim(); return /^https?:\/\/[^\s"<>]+$/i.test(s) ? s : ""; };
   const cleanStep = (x) => x && str(x.title, 200).trim() && isDay(x.week) && { id: safeId(x.id), title: str(x.title, 200).trim(), kind: oneOf(x.kind, Object.keys(STEPS)) ?? "lesson",
     week: weekStart(x.week), link: cleanLink(x.link), done: isDay(x.done) ? x.done : null };
-  const PLAN_LISTS = { videos: cleanVideo, routine: cleanBlock, notes: cleanNote, ideas: cleanIdea, meals: cleanMeal, shopping: cleanItem, foodNotes: cleanNote, todos: cleanTodo, course: cleanStep, russian: cleanStep, uni: cleanStep };
+  // Money: income and spending in whole tenge, and debts both ways. A date still to come is planned, not counted yet.
+  const MONEY = { out: "Spent", in: "Received", owe: "I owe", owed: "Owed to me" };
+  const SPEND = ["Тамақ", "Жол", "Оқу", "Киім", "Байланыс", "Көңіл көтеру", "Денсаулық", "Сыйлық", "Басқа", "Стипендия", "Жалақы", "Отбасы", "Басқа кіріс"];
+  const cleanMoney = (x) => x && Object.hasOwn(MONEY, x.type) && isDay(x.date) && Number.isInteger(x.amount) && x.amount > 0 && x.amount <= 1e9 && {
+    id: safeId(x.id), type: x.type, amount: x.amount, date: x.date, note: str(x.note, 200).trim(), category: oneOf(x.category, SPEND) ?? (x.type === "in" ? "Басқа кіріс" : "Басқа"),
+    due: x.type.startsWith("owe") && isDay(x.due) ? x.due : null, paid: x.type.startsWith("owe") && isDay(x.paid) ? x.paid : null };
+  const PLAN_LISTS = { videos: cleanVideo, routine: cleanBlock, notes: cleanNote, ideas: cleanIdea, meals: cleanMeal, shopping: cleanItem, foodNotes: cleanNote, todos: cleanTodo, course: cleanStep, russian: cleanStep, uni: cleanStep, money: cleanMoney };
 
   // Accepts anything (saved data, a backup file) and returns well-formed data.
   function clean(raw) {
@@ -255,6 +261,18 @@ const Grow = (() => {
     return [...first.map(task), ...uni, ...steps, ...surahs, ...rest.slice(0, 1).map(task), ...habits, ...rest.slice(1).map(task)].slice(0, 5);
   }
 
+  // A debt is paid, coming (its day is ahead), due today or late. Spending and income dated ahead are planned.
+  const debtState = (x, today) => (x.paid ? "paid" : !x.due || x.due > today ? "coming" : x.due === today ? "due" : "late");
+  function moneyMonth(data, month, today) {
+    const real = data.money.filter((x) => x.date <= today), now = real.filter((x) => x.date.startsWith(month)), sum = (list) => list.reduce((s, x) => s + x.amount, 0);
+    const spent = now.filter((x) => x.type === "out"), byCat = {};
+    for (const x of spent) byCat[x.category] = (byCat[x.category] ?? 0) + x.amount;
+    const open = data.money.filter((x) => x.type.startsWith("owe") && !x.paid);
+    return { income: sum(now.filter((x) => x.type === "in")), spent: sum(spent), left: sum(real.filter((x) => x.type === "in")) - sum(real.filter((x) => x.type === "out")),
+      byCat: Object.entries(byCat).sort((a, b) => b[1] - a[1]), owe: sum(open.filter((x) => x.type === "owe")), owed: sum(open.filter((x) => x.type === "owed")),
+      planned: data.money.filter((x) => !x.type.startsWith("owe") && x.date > today).length };
+  }
+
   const byTime = (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
 
   // Everything planned for one day, in order of time: video work for that date, then the weekly blocks.
@@ -318,7 +336,7 @@ const Grow = (() => {
   const newestFirst = (sessions) => sessions.map((s, i) => [s, i])
     .sort(([a, i], [b, j]) => b.date.localeCompare(a.date) || j - i).map(([s]) => s);
 
-  return { dayFive, STEPS, courseOrder, courseWeek, moveCourse, LEVELS, SURAHS, SURAHS_A_WEEK, todoList, surahWeek, METHODS, MOODS, STATUS, STEP, KINDS, MEALS, byTime, agenda, menuOf, mealsFor, addPlan, dayKey, toDate, addDays, weekStart, isDay, newId, empty, clean, cleanSession,
+  return { MONEY, SPEND, debtState, moneyMonth, dayFive, STEPS, courseOrder, courseWeek, moveCourse, LEVELS, SURAHS, SURAHS_A_WEEK, todoList, surahWeek, METHODS, MOODS, STATUS, STEP, KINDS, MEALS, byTime, agenda, menuOf, mealsFor, addPlan, dayKey, toDate, addDays, weekStart, isDay, newId, empty, clean, cleanSession,
     fromOldTracker, isDone, streaks, dayShare, methodName, weeks, weekSummary, methodStats, verdict, newestFirst };
 })();
 if (typeof module !== "undefined") module.exports = Grow;

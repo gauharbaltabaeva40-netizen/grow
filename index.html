@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Nunito:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=17">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -23,11 +23,11 @@ setLook();
   <a class="brand" href="#today">Grow</a>
   <nav aria-label="Sections">
     <a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 13c0-4 3-6 7-6 0 4-3 6-7 6ZM12 16c0-3-2.500-5-6-5 0 3 2.500 5 6 5Z"/></svg>Today</a><a href="#plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Plan</a><a href="#food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16a8 8 0 0 1-16 0ZM9 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4"/></svg>Food</a><a href="#habits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="m8.500 12 2.500 2.500 4.500-5"/></svg>Habits</a>
-    <a class="wide" href="#study">Study</a><a class="wide" href="#dreams">Dreams</a><a class="wide" href="#data">Data</a>
+    <a class="wide" href="#study">Study</a><a class="wide" href="#money">Money</a><a class="wide" href="#dreams">Dreams</a><a class="wide" href="#data">Data</a>
     <button id="menuButton" popovertarget="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</button>
   </nav>
 </header>
-<div id="menu" popover><a href="#study">Study</a><a href="#dreams">Dreams</a><a href="#uni">University plan</a><a href="#english">English plan</a><a href="#russian">Russian plan</a><a href="#surahs">Surahs</a><a href="#data">Data and settings</a></div>
+<div id="menu" popover><a href="#money">Money</a><a href="#study">Study</a><a href="#dreams">Dreams</a><a href="#uni">University plan</a><a href="#english">English plan</a><a href="#russian">Russian plan</a><a href="#surahs">Surahs</a><a href="#data">Data and settings</a></div>
 <div id="petals" aria-hidden="true"></div>
 
 <main>
@@ -163,6 +163,7 @@ setLook();
       <div id="planList"></div>
     </div>
   </section>
+  <section id="view-money" hidden></section>
   <section id="view-food" hidden>
     <div class="page">
       <h1>Food</h1>
@@ -315,17 +316,18 @@ setLook();
   </section>
 </main>
 <div id="toast" role="status"></div>
-<script src="config.js?v=15"></script>
-<script src="logic.js?v=15"></script>
-<script src="merge.js?v=15"></script>
-<script src="photos.js?v=15"></script>
-<script src="qr.js?v=15"></script>
-<script src="sync.js?v=15"></script>
-<script src="plan.js?v=15"></script>
-<script src="week.js?v=15"></script>
-<script src="tasks.js?v=15"></script>
-<script src="joy.js?v=15"></script>
-<script src="course.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="config.js?v=17"></script>
+<script src="logic.js?v=17"></script>
+<script src="merge.js?v=17"></script>
+<script src="photos.js?v=17"></script>
+<script src="qr.js?v=17"></script>
+<script src="sync.js?v=17"></script>
+<script src="plan.js?v=17"></script>
+<script src="week.js?v=17"></script>
+<script src="tasks.js?v=17"></script>
+<script src="joy.js?v=17"></script>
+<script src="course.js?v=17"></script>
+<script src="money.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
