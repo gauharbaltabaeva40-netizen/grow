@@ -5,20 +5,25 @@ const startTasks = ({ $, esc, plural, fmtDay, getData, save, render }) => {
 
   // ---------- Tasks ----------
   const row = (t) => {
-    const late = !t.done && t.date < day, ahead = t.date > day && !t.done;
+    const late = !t.done && t.date < day, ahead = t.date > day && !t.done, when = t.done && `done ${short(t.done)}`;
     return `<div class="todo ${t.done ? "done" : ""}" data-drag="${t.id}"><input type="checkbox" id="td-${t.id}" data-todo="${t.id}" aria-label="${esc(t.title)}, done" ${t.done ? "checked" : ""}>
-      <button class="item" data-edititem="todos" data-id="${t.id}">${esc(t.title)}${late ? `<small>since ${short(t.date)}</small>` : ahead ? `<small>${fmtDay(t.date, { weekday: "short", day: "numeric", month: "short" })}, ${Grow.LEVELS[t.level - 1][0].toLowerCase()}</small>` : ""}</button></div>`;
+      <button class="item" data-edititem="todos" data-id="${t.id}">${esc(t.title)}${when ? `<small>${when}</small>` : late ? `<small>since ${short(t.date)}</small>` : ahead ? `<small>${fmtDay(t.date, { weekday: "short", day: "numeric", month: "short" })}, ${Grow.LEVELS[t.level - 1][0].toLowerCase()}</small>` : ""}</button></div>`;
   };
   function renderTasks(list, later) {
     const open = list.filter((t) => !t.done).length;
     $("todoText").textContent = !list.length ? (day === today ? "Add the one thing that matters most" : "None on this day")
       : open ? `${plural(open, "task")} left` : "All done";
     $("todoAdd").hidden = day !== today;
+    const todo = list.filter((t) => !t.done); // finished tasks leave the boxes and wait folded under Done
     $("matrix").innerHTML = Grow.LEVELS.map(([name, about], i) => {
-      const items = list.filter((t) => t.level === i + 1);
+      const items = todo.filter((t) => t.level === i + 1);
       return `<section class="level l${i + 1} ${items.length ? "" : "empty"}" data-level="${i + 1}"><h3>${name} <small>${about}</small></h3>${items.map(row).join("") || "<p>Nothing here.</p>"}</section>`;
     }).join("");
-    $("matrix").hidden = !list.length;
+    $("matrix").hidden = !todo.length;
+    const done = getData().todos.filter((t) => t.done).sort((a, b) => b.done.localeCompare(a.done) || a.title.localeCompare(b.title));
+    $("todoDone").hidden = !done.length;
+    $("todoDoneCount").textContent = `Done (${done.length})`;
+    $("todoDoneList").innerHTML = done.slice(0, 60).map(row).join("") + (done.length > 60 ? `<p>And ${done.length - 60} earlier.</p>` : "");
     $("todoLater").hidden = !later.length;
     $("todoLaterCount").textContent = `Coming up (${later.length})`;
     $("todoLaterList").innerHTML = later.map(row).join("");
@@ -94,7 +99,13 @@ const startTasks = ({ $, esc, plural, fmtDay, getData, save, render }) => {
 
   document.addEventListener("change", (e) => {
     const t = e.target, data = getData(), { todo, surah: n, known } = t.dataset;
-    if (todo) { const x = data.todos.find((y) => y.id === todo); if (x) x.done = t.checked ? day : null; }
+    if (todo) {
+      const x = data.todos.find((y) => y.id === todo);
+      if (x) x.done = t.checked ? day : null;
+      if (x && t.checked && t.closest("#matrix")) { // let the tick be seen, then the task leaves for Done
+        t.closest(".todo").classList.add("leaving"); save(); setTimeout(render, 450); return;
+      }
+    }
     else if (n || known) { if (t.checked) data.surahs[n ?? known] = n ? day : "known"; else delete data.surahs[n ?? known]; }
     else return;
     save(); render();
