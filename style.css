@@ -239,3 +239,8 @@ progress{display:block;width:100%;height:14px;margin:0 0 28px;border:0;border-ra
 #matrix .lifted{position:relative;z-index:5;pointer-events:none;border-radius:14px;background:var(--field);box-shadow:0 8px 24px #3b2b4833}
 #matrix.dragging .level{min-height:70px;border-radius:14px;outline:2px dashed transparent;outline-offset:6px}#matrix.dragging .level.empty{display:block}
 #matrix .level.over{outline-color:var(--focus);background:color-mix(in srgb,var(--field) 60%,transparent)}
+/* Each task box filled with its own colour */
+#matrix .level{padding:14px 16px 10px;border-radius:18px;background:var(--q)}#matrix .level h3{border-bottom-color:color-mix(in srgb,var(--ink) 18%,transparent)}
+#matrix .l1{--q:light-dark(#f9c9dc,#5a2f43)}#matrix .l2{--q:light-dark(#c9ebd6,#284a3a)}#matrix .l3{--q:light-dark(#fbe6ad,#51462a)}#matrix .l4{--q:light-dark(#ddd3f0,#3c3356)}
+#matrix .todo{border-bottom-color:color-mix(in srgb,var(--ink) 14%,transparent)}#matrix .level.over{background:var(--q);outline-color:var(--ink)}
+#matrix{gap:14px}
